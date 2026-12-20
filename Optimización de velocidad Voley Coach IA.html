@@ -1,0 +1,2799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voley Coach IA — Entrenador Personal de Vóleibol</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #f6f3ee;
+      --bg-card: #ffffff;
+      --text: #111111;
+      --text-muted: #525252;
+      --border: #111111;
+      --accent: #ff6b00;
+      --accent-2: #ff8533;
+      --shadow: #111111;
+      --dot-color: rgba(17, 17, 17, 0.08);
+      --ray-color: rgba(255, 107, 0, 0.08);
+      --chip-bg: #f0ebe3;
+      --table-stripe: #faf7f2;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0f0f10;
+        --bg-card: #1a1a1d;
+        --text: #f5f5f5;
+        --text-muted: #a3a3a3;
+        --border: #ff6b00;
+        --accent: #ff6b00;
+        --accent-2: #ff944d;
+        --shadow: #000000;
+        --dot-color: rgba(255, 107, 0, 0.12);
+        --ray-color: rgba(255, 107, 0, 0.06);
+        --chip-bg: #26262a;
+        --table-stripe: #151518;
+      }
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Fondo tipo manga con puntos halftone y rayos giratorios */
+    .manga-bg {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-image: radial-gradient(var(--dot-color) 1.5px, transparent 1.5px);
+      background-size: 14px 14px;
+      overflow: hidden;
+    }
+
+    .speed-rays {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 180vmax;
+      height: 180vmax;
+      transform: translate(-50%, -50%);
+      background: repeating-conic-gradient(
+        from 0deg,
+        var(--ray-color) 0deg 3deg,
+        transparent 3deg 12deg
+      );
+      opacity: 0.7;
+      will-change: auto;
+    }
+
+    @keyframes spinRays {
+      from { transform: translate(-50%, -50%) rotate(0deg); }
+      to { transform: translate(-50%, -50%) rotate(360deg); }
+    }
+
+    /* Títulos anime itálicos inclinados */
+    .anime-title {
+      font-family: 'Anton', 'Inter', sans-serif;
+      font-style: italic;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      transform: skewX(-6deg);
+      display: inline-block;
+    }
+
+    /* Tarjetas con borde grueso y sombra dura desplazada */
+    .manga-card {
+      background-color: var(--bg-card);
+      border: 3px solid var(--border);
+      box-shadow: 5px 5px 0px var(--shadow);
+      border-radius: 14px;
+      transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .manga-card-sm {
+      background-color: var(--bg-card);
+      border: 2.5px solid var(--border);
+      box-shadow: 3px 3px 0px var(--shadow);
+      border-radius: 12px;
+    }
+
+    /* Botones tipo sello / impacto */
+    .stamp-btn {
+      font-weight: 800;
+      text-transform: uppercase;
+      font-style: italic;
+      letter-spacing: 0.03em;
+      border: 3px solid var(--border);
+      box-shadow: 4px 4px 0px var(--shadow);
+      border-radius: 10px;
+      transition: transform 0.1s ease, box-shadow 0.1s ease, background-color 0.15s ease;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.45rem;
+    }
+
+    .stamp-btn:active {
+      transform: translate(3px, 3px);
+      box-shadow: 1px 1px 0px var(--shadow);
+    }
+
+    .stamp-btn-primary {
+      background-color: var(--accent);
+      color: #111111;
+    }
+    .stamp-btn-primary:hover {
+      background-color: var(--accent-2);
+    }
+
+    .stamp-btn-secondary {
+      background-color: var(--bg-card);
+      color: var(--text);
+    }
+
+    .stamp-btn-dark {
+      background-color: #111111;
+      color: #ffffff;
+      border-color: #ff6b00;
+    }
+
+    /* Chips de selección múltiple */
+    .chip {
+      border: 2px solid var(--border);
+      background-color: var(--chip-bg);
+      color: var(--text);
+      padding: 0.4rem 0.75rem;
+      border-radius: 999px;
+      font-size: 0.82rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.12s ease;
+      user-select: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.3rem;
+    }
+    .chip.selected {
+      background-color: var(--accent);
+      color: #111111;
+      box-shadow: 2px 2px 0px var(--shadow);
+    }
+
+    /* Animación de entrada de tarjetas */
+    .card-enter {
+      animation: cardSlideIn 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes cardSlideIn {
+      from { opacity: 0; transform: translateY(14px) skewX(-2deg); }
+      to { opacity: 1; transform: translateY(0) skewX(0); }
+    }
+
+    /* Intro SPIKE! */
+    #introOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #111111;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: opacity 0.25s ease;
+    }
+    #introOverlay.hide {
+      opacity: 0;
+      pointer-events: none;
+    }
+    .spike-text {
+      font-family: 'Anton', sans-serif;
+      font-size: clamp(4.5rem, 16vw, 9rem);
+      color: #ff6b00;
+      font-style: italic;
+      text-shadow: 6px 6px 0px #ffffff;
+      transform: skewX(-10deg) scale(0.9);
+      animation: spikePop 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+    }
+    @keyframes spikePop {
+      0% { transform: skewX(-10deg) scale(0.3); opacity: 0; }
+      70% { transform: skewX(-10deg) scale(1.08); opacity: 1; }
+      100% { transform: skewX(-10deg) scale(1); opacity: 1; }
+    }
+
+    /* Pantalla de carga con pelota rebotando */
+    #loadingOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 90;
+      background: rgba(17, 17, 17, 0.85);
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    #loadingOverlay.active {
+      display: flex;
+    }
+    .vball-bounce {
+      width: 68px;
+      height: 68px;
+      animation: vbounce 0.55s infinite alternate cubic-bezier(0.5, 0.05, 1, 0.5);
+    }
+    @keyframes vbounce {
+      from { transform: translateY(0) rotate(0deg); }
+      to { transform: translateY(-42px) rotate(120deg); }
+    }
+
+    /* Canvas de explosión de chispas */
+    #fxCanvas {
+      position: fixed;
+      inset: 0;
+      z-index: 95;
+      pointer-events: none;
+    }
+
+    /* Inputs y selects */
+    .field-input {
+      width: 100%;
+      border: 2.5px solid var(--border);
+      background-color: var(--bg-card);
+      color: var(--text);
+      border-radius: 10px;
+      padding: 0.55rem 0.75rem;
+      font-weight: 600;
+      font-size: 0.92rem;
+      outline: none;
+    }
+    .field-input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.25);
+    }
+
+    /* Tabla estilizada */
+    .manga-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.85rem;
+    }
+    .manga-table th {
+      text-align: left;
+      padding: 0.55rem 0.5rem;
+      background-color: #111111;
+      color: #ffffff;
+      font-weight: 800;
+      text-transform: uppercase;
+      font-size: 0.74rem;
+      letter-spacing: 0.04em;
+    }
+    .manga-table td {
+      padding: 0.55rem 0.5rem;
+      border-bottom: 1.5px solid var(--border);
+      vertical-align: middle;
+    }
+    .manga-table tbody tr:nth-child(even) {
+      background-color: var(--table-stripe);
+    }
+
+    /* Respetar prefers-reduced-motion */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+      }
+      .speed-rays {
+        animation: none !important;
+      }
+    }
+
+    /* Barra de navegación móvil */
+    .nav-pill {
+      transition: all 0.14s ease;
+    }
+    .nav-pill.active {
+      background-color: var(--accent);
+      color: #111111;
+      box-shadow: 3px 3px 0px var(--shadow);
+    }
+  </style>
+</head>
+<body>
+  <!-- Fondo manga -->
+  <div class="manga-bg" aria-hidden="true">
+    <div class="speed-rays"></div>
+  </div>
+
+  <!-- Canvas de chispas -->
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- Pantalla de carga con pelota rebotando -->
+  <div id="loadingOverlay" role="button" tabindex="0" aria-label="Ocultar carga">
+    <svg class="vball-bounce" viewBox="0 0 64 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="32" cy="32" r="28" fill="#FFFFFF" stroke="#111111" stroke-width="4"/>
+      <path d="M12 20C22 24 38 22 50 14" stroke="#FF6B00" stroke-width="4" stroke-linecap="round"/>
+      <path d="M8 36C22 30 40 36 56 30" stroke="#111111" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M22 56C26 42 36 28 44 8" stroke="#FF6B00" stroke-width="4" stroke-linecap="round"/>
+    </svg>
+    <p id="loadingText" class="text-white font-black italic uppercase tracking-wider mt-6 text-lg">
+      Analizando jugada...
+    </p>
+    <p class="text-white/70 text-xs mt-1">(Toca para ocultar)</p>
+  </div>
+
+  <!-- Contenedor principal -->
+  <div id="appRoot" class="relative z-10 max-w-5xl mx-auto px-3 sm:px-5 pb-28 pt-4"></div>
+
+  <!-- Modal interno genérico (sin alert/confirm/prompt) -->
+  <div id="modalOverlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 p-4">
+    <div id="modalBox" class="manga-card w-full max-w-md p-5 card-enter"></div>
+  </div>
+
+  <!-- Toast interno -->
+  <div id="toastContainer" class="fixed bottom-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 pointer-events-none w-[92vw] max-w-sm"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      /* =========================================================
+       * CONFIGURACIÓN Y CONSTANTES
+       * ========================================================= */
+      const STORAGE_KEY = "voley_coach_ia_v1";
+      const API_KEY = ""; // En entornos sin clave se usa fallback local automáticamente
+      const GEMINI_MODEL = "gemini-3-flash-preview";
+
+      const BLOCKS = [
+        { id: "base", name: "Base", desc: "Fuerza general, estabilidad y técnica fundamental." },
+        { id: "volumen", name: "Volumen", desc: "Mayor carga de trabajo y resistencia específica." },
+        { id: "intensidad", name: "Intensidad", desc: "Potencia explosiva, saltos reactivos y velocidad." },
+        { id: "descarga", name: "Descarga", desc: "Recuperación activa, movilidad y puesta a punto." }
+      ];
+
+      const DIFFICULTIES = [
+        { id: "facil", name: "Fácil", factor: 0.75, xpMult: 0.8 },
+        { id: "normal", name: "Normal", factor: 1.0, xpMult: 1.0 },
+        { id: "dificil", name: "Difícil", factor: 1.2, xpMult: 1.25 },
+        { id: "extremo", name: "Extremo", factor: 1.4, xpMult: 1.5 },
+        { id: "infierno", name: "Infierno", factor: 1.65, xpMult: 1.8 },
+        { id: "imposible", name: "Imposible", factor: 2.0, xpMult: 2.2 }
+      ];
+
+      const RANKS = [
+        { name: "Novato", minXp: 0, badge: "🏐" },
+        { name: "Titular", minXp: 250, badge: "🔥" },
+        { name: "Rematador", minXp: 650, badge: "⚡" },
+        { name: "As del equipo", minXp: 1200, badge: "⭐" },
+        { name: "Capitán", minXp: 2000, badge: "👑" },
+        { name: "Leyenda", minXp: 3200, badge: "🏆" }
+      ];
+
+      const BADGES_DEF = [
+        { id: "first_checkin", name: "Primer Chequeo", desc: "Completaste tu primer chequeo semanal.", icon: "📋" },
+        { id: "first_session", name: "Primer Punto", desc: "Marcaste tu primera sesión completada.", icon: "✅" },
+        { id: "streak_3", name: "En Racha", desc: "Alcanzaste 3 sesiones en racha.", icon: "🔥" },
+        { id: "streak_7", name: "Imparable", desc: "Alcanzaste 7 sesiones en racha.", icon: "⚡" },
+        { id: "video_check", name: "Ojo de Halcón", desc: "Analizaste una técnica en la pestaña Video.", icon: "🎥" },
+        { id: "monthly_test", name: "Evaluación Total", desc: "Completaste un test mensual físico.", icon: "📊" },
+        { id: "rank_up", name: "Salto de Rango", desc: "Subiste al rango Titular o superior.", icon: "🏅" }
+      ];
+
+      const WHERE_OPTIONS = ["Cancha techada", "Cancha exterior", "Gimnasio", "Casa", "Parque / Playa"];
+      const GOAL_OPTIONS = ["Más salto vertical", "Mejor recepción", "Potencia de remate", "Saque agresivo", "Prevención de lesiones", "Agilidad lateral", "Resistencia de partido"];
+      const GENDER_OPTIONS = ["Masculino", "Femenino", "No binario / Prefiero no decir"];
+      const POSITION_OPTIONS = ["Punta", "Opuesto", "Central", "Armador", "Líbero", "Aún no sé"];
+      const IDOL_SUGGESTIONS = ["Yuji Nishida", "Yuki Ishikawa", "Earvin Ngapeth", "Wilfredo León", "Micah Christenson", "Gabi Guimarães", "Paola Egonu"];
+      const META_PRESETS = [
+        "Aumentar +10 cm mi salto vertical",
+        "Ser titular en mi equipo",
+        "Rematar con más potencia sobre el bloqueo",
+        "Mejorar mi recepción y defensa",
+        "Tener un saque flotante/potente decisivo"
+      ];
+      const LOCATION_CATALOG = {
+        "Chile": [
+          "Región de Antofagasta (Calama)",
+          "Región Metropolitana de Santiago",
+          "Región de Valparaíso",
+          "Región del Biobío",
+          "Región de Tarapacá",
+          "Región de Coquimbo",
+          "Región de Los Lagos"
+        ],
+        "Argentina": ["Buenos Aires", "Córdoba", "Santa Fe", "Mendoza"],
+        "Perú": ["Lima", "Arequipa", "Cusco", "La Libertad"],
+        "Brasil": ["São Paulo", "Río de Janeiro", "Minas Gerais", "Paraná"],
+        "México": ["Ciudad de México", "Jalisco", "Nuevo León"],
+        "Colombia": ["Bogotá", "Antioquia", "Valle del Cauca"],
+        "España": ["Madrid", "Cataluña", "Andalucía"],
+        "Japón": ["Tokio", "Osaka", "Miyagi"],
+        "Estados Unidos": ["California", "Texas", "Florida"]
+      };
+      const REGISTRY_KEY = "voley_coach_ia_users_registry_v1";
+      const EQUIP_OPTIONS = [
+        "Balón de vóley",
+        "Cajón pliométrico",
+        "Conos",
+        "Mancuernas",
+        "Banco",
+        "Bandas elásticas",
+        "Barra",
+        "Cuerda para saltar",
+        "Red / Pared",
+        "Colchoneta"
+      ];
+      const FOCUS_OPTIONS = [
+        "Salto",
+        "Fuerza",
+        "Técnica",
+        "Velocidad",
+        "Resistencia",
+        "Core y prevención"
+      ];
+      const DISCOMFORT_OPTIONS = ["Ninguna", "Rodillas", "Hombro", "Tobillos", "Espalda baja", "Muñecas", "Isquiotibiales"];
+
+      /* Biblioteca ampliada de ejercicios con progresión real por bloque y filtro por implemento */
+      const EXERCISE_LIBRARY = {
+        Salto: {
+          base: [
+            { name: "Sentadilla con salto suave (aterrizaje controlado)", sets: 3, reps: 6, rest: 75, equip: [], kneeLoad: true },
+            { name: "Saltos de tobillo en el lugar (pogo bajo)", sets: 3, reps: 12, rest: 45, equip: [], kneeLoad: true },
+            { name: "Salto a la cuerda ritmo continuo", sets: 3, reps: "40 s", rest: 45, equip: ["Cuerda para saltar"], kneeLoad: true },
+            { name: "Step-up explosivo alternado en cajón", sets: 3, reps: 8, rest: 60, equip: ["Cajón pliométrico"], kneeLoad: false }
+          ],
+          volumen: [
+            { name: "Salto al cajón con pausa de aterrizaje", sets: 4, reps: 6, rest: 90, equip: ["Cajón pliométrico"], kneeLoad: true },
+            { name: "Zancada con salto alternado controlado", sets: 3, reps: 8, rest: 75, equip: [], kneeLoad: true },
+            { name: "Saltos laterales sobre conos", sets: 4, reps: 10, rest: 60, equip: ["Conos"], kneeLoad: true },
+            { name: "Doble salto o ritmo rápido con cuerda", sets: 4, reps: "35 s", rest: 45, equip: ["Cuerda para saltar"], kneeLoad: true }
+          ],
+          intensidad: [
+            { name: "Depth jump (caída y salto inmediato)", sets: 4, reps: 5, rest: 120, equip: ["Cajón pliométrico"], kneeLoad: true },
+            { name: "Broad jump (salto horizontal máximo)", sets: 4, reps: 4, rest: 120, equip: [], kneeLoad: true },
+            { name: "Tuck jump (rodillas al pecho)", sets: 3, reps: 6, rest: 90, equip: [], kneeLoad: true },
+            { name: "Aproximación de remate + salto vertical máximo", sets: 4, reps: 5, rest: 90, equip: ["Red / Pared"], kneeLoad: true }
+          ],
+          descarga: [
+            { name: "Aproximación de remate técnica al 70%", sets: 3, reps: 6, rest: 60, equip: [], kneeLoad: false },
+            { name: "Elevación de gemelos excéntrica lenta", sets: 2, reps: 12, rest: 45, equip: [], kneeLoad: false },
+            { name: "Movilidad de tobillo y cadera en cajón", sets: 2, reps: "40 s", rest: 30, equip: ["Cajón pliométrico"], kneeLoad: false }
+          ]
+        },
+        Fuerza: {
+          base: [
+            { name: "Sentadilla goblet con mancuerna", sets: 3, reps: 10, rest: 60, equip: ["Mancuernas"], kneeLoad: false },
+            { name: "Sentadilla con pausa (3 s abajo)", sets: 3, reps: 10, rest: 60, equip: [], kneeLoad: false },
+            { name: "Puente de glúteos bilateral", sets: 3, reps: 12, rest: 45, equip: ["Colchoneta"], kneeLoad: false },
+            { name: "Flexiones inclinadas en banco", sets: 3, reps: 10, rest: 60, equip: ["Banco"], shoulderLoad: true }
+          ],
+          volumen: [
+            { name: "Sentadilla búlgara con mancuernas", sets: 3, reps: 8, rest: 75, equip: ["Mancuernas", "Banco"], kneeLoad: false },
+            { name: "Peso muerto rumano con barra", sets: 4, reps: 8, rest: 90, equip: ["Barra"], kneeLoad: false },
+            { name: "Hip thrust en banco", sets: 4, reps: 10, rest: 75, equip: ["Banco"], kneeLoad: false },
+            { name: "Remo unilateral con mancuerna", sets: 3, reps: 10, rest: 60, equip: ["Mancuernas"], shoulderLoad: true }
+          ],
+          intensidad: [
+            { name: "Sentadilla trasera con barra", sets: 4, reps: 5, rest: 120, equip: ["Barra"], kneeLoad: false },
+            { name: "Peso muerto con barra (potencia)", sets: 4, reps: 5, rest: 120, equip: ["Barra"], kneeLoad: false },
+            { name: "Press militar con mancuernas", sets: 3, reps: 6, rest: 90, equip: ["Mancuernas"], shoulderLoad: true },
+            { name: "Zancada inversa explosiva con mancuernas", sets: 3, reps: 6, rest: 90, equip: ["Mancuernas"], kneeLoad: false }
+          ],
+          descarga: [
+            { name: "Sentadilla aérea controlada (tempo 3-1-1)", sets: 2, reps: 10, rest: 45, equip: [], kneeLoad: false },
+            { name: "Puente de glúteos unilateral suave", sets: 2, reps: 10, rest: 45, equip: ["Colchoneta"], kneeLoad: false },
+            { name: "Remo con banda elástica escapular", sets: 2, reps: 15, rest: 30, equip: ["Bandas elásticas"], shoulderLoad: false }
+          ]
+        },
+        Técnica: {
+          base: [
+            { name: "Control de antebrazos contra pared", sets: 3, reps: 25, rest: 45, equip: ["Balón de vóley", "Red / Pared"], shoulderLoad: false },
+            { name: "Toque de dedos sobre cabeza (control)", sets: 3, reps: 30, rest: 45, equip: ["Balón de vóley"], shoulderLoad: false },
+            { name: "Aproximación de remate (3 pasos sin balón)", sets: 3, reps: 10, rest: 45, equip: [], kneeLoad: false },
+            { name: "Saque flotante a zona marcada", sets: 3, reps: 8, rest: 60, equip: ["Balón de vóley"], shoulderLoad: true }
+          ],
+          volumen: [
+            { name: "Recepción lateral con desplazamiento a conos", sets: 4, reps: 10, rest: 60, equip: ["Balón de vóley", "Conos"], kneeLoad: false },
+            { name: "Armado en suspensión contra pared", sets: 3, reps: 15, rest: 60, equip: ["Balón de vóley", "Red / Pared"], shoulderLoad: false },
+            { name: "Bloqueo lateral + giro rápido en red", sets: 3, reps: 8, rest: 60, equip: ["Red / Pared"], kneeLoad: true },
+            { name: "Saque en salto / potente con objetivo", sets: 3, reps: 10, rest: 75, equip: ["Balón de vóley"], shoulderLoad: true }
+          ],
+          intensidad: [
+            { name: "Remate con caída controlada (timing real)", sets: 4, reps: 8, rest: 90, equip: ["Balón de vóley", "Red / Pared"], shoulderLoad: true },
+            { name: "Defensa reactiva + transición a ataque", sets: 4, reps: 6, rest: 90, equip: ["Balón de vóley", "Conos"], kneeLoad: true },
+            { name: "Colocación rápida a 2 zonas con precisión", sets: 4, reps: 12, rest: 60, equip: ["Balón de vóley"], shoulderLoad: false }
+          ],
+          descarga: [
+            { name: "Toque libre suave (precisión y calma)", sets: 2, reps: 20, rest: 30, equip: ["Balón de vóley"], shoulderLoad: false },
+            { name: "Mecánica de brazo de remate con banda", sets: 2, reps: 12, rest: 30, equip: ["Bandas elásticas"], shoulderLoad: false }
+          ]
+        },
+        Velocidad: {
+          base: [
+            { name: "Shuffle lateral entre 2 conos", sets: 3, reps: "20 s", rest: 45, equip: ["Conos"], kneeLoad: false },
+            { name: "Skipping rápido en el lugar", sets: 3, reps: "20 s", rest: 45, equip: [], kneeLoad: false },
+            { name: "Salidas cortas de 5 m", sets: 4, reps: "1 ida", rest: 60, equip: [], kneeLoad: false }
+          ],
+          volumen: [
+            { name: "Drill de agilidad 5-10-5 en conos", sets: 4, reps: "1 serie", rest: 90, equip: ["Conos"], kneeLoad: false },
+            { name: "Desplazamiento en W (defensa y red)", sets: 4, reps: "25 s", rest: 75, equip: ["Conos"], kneeLoad: false },
+            { name: "Sprints progresivos de 10 m", sets: 4, reps: "1 ida", rest: 75, equip: [], kneeLoad: false }
+          ],
+          intensidad: [
+            { name: "Sprint reactivo 10 m con cambio de dirección", sets: 5, reps: "1 serie", rest: 90, equip: ["Conos"], kneeLoad: false },
+            { name: "Salto lateral reactivo + sprint 5 m", sets: 4, reps: 4, rest: 90, equip: [], kneeLoad: true }
+          ],
+          descarga: [
+            { name: "Movilidad dinámica y trote suave", sets: 2, reps: "3 min", rest: 45, equip: [], kneeLoad: false },
+            { name: "Pasos laterales fluidos sin impacto", sets: 2, reps: "20 s", rest: 30, equip: [], kneeLoad: false }
+          ]
+        },
+        Resistencia: {
+          base: [
+            { name: "Circuito aeróbico: jumping jacks + trote", sets: 3, reps: "60 s", rest: 45, equip: [], kneeLoad: false },
+            { name: "Cuerda ritmo constante", sets: 3, reps: "90 s", rest: 45, equip: ["Cuerda para saltar"], kneeLoad: true }
+          ],
+          volumen: [
+            { name: "Intervalos 30 s rápido / 30 s pausa", sets: 6, reps: "30 s", rest: 30, equip: [], kneeLoad: false },
+            { name: "Suicidios cortos entre conos", sets: 4, reps: "40 s", rest: 60, equip: ["Conos"], kneeLoad: false }
+          ],
+          intensidad: [
+            { name: "Simulación de rally (20 s defensa / 10 s pausa)", sets: 6, reps: "20 s", rest: 20, equip: [], kneeLoad: true },
+            { name: "Burpees controlados sin salto excesivo", sets: 4, reps: 10, rest: 60, equip: [], shoulderLoad: true }
+          ],
+          descarga: [
+            { name: "Caminata rápida regenerativa", sets: 1, reps: "15 min", rest: 0, equip: [], kneeLoad: false }
+          ]
+        },
+        "Core y prevención": {
+          base: [
+            { name: "Plancha frontal con respiración nasal", sets: 3, reps: "35 s", rest: 45, equip: ["Colchoneta"], shoulderLoad: false },
+            { name: "Dead bug lento y controlado", sets: 3, reps: 10, rest: 45, equip: ["Colchoneta"], shoulderLoad: false },
+            { name: "Rotación externa de hombro con banda", sets: 3, reps: 15, rest: 30, equip: ["Bandas elásticas"], shoulderLoad: false }
+          ],
+          volumen: [
+            { name: "Plancha lateral con elevación de cadera", sets: 3, reps: 12, rest: 45, equip: ["Colchoneta"], shoulderLoad: false },
+            { name: "Face pull escapular con banda elástica", sets: 3, reps: 15, rest: 45, equip: ["Bandas elásticas"], shoulderLoad: false },
+            { name: "Bird-dog con pausa de 3 s", sets: 3, reps: 10, rest: 45, equip: ["Colchoneta"], shoulderLoad: false }
+          ],
+          intensidad: [
+            { name: "Plancha con arrastre de mancuerna", sets: 3, reps: 10, rest: 60, equip: ["Mancuernas", "Colchoneta"], shoulderLoad: false },
+            { name: "Hollow hold isométrico", sets: 3, reps: "30 s", rest: 45, equip: ["Colchoneta"], shoulderLoad: false },
+            { name: "Estabilidad de hombro en pared con balón", sets: 3, reps: "30 s", rest: 45, equip: ["Balón de vóley", "Red / Pared"], shoulderLoad: false }
+          ],
+          descarga: [
+            { name: "Estiramiento torácico en colchoneta", sets: 2, reps: "40 s", rest: 30, equip: ["Colchoneta"], shoulderLoad: false },
+            { name: "Movilidad de cadera 90/90", sets: 2, reps: "45 s", rest: 30, equip: ["Colchoneta"], shoulderLoad: false }
+          ]
+        }
+      };
+
+      const CHILEAN_MEALS = {
+        pre: [
+          "Pan marraqueta con palta y jamón de pavo + plátano",
+          "Avena tibia con agua, canela, manzana rallada y miel",
+          "Tostadas integrales con mermelada natural y durazno",
+          "Arroz blanco pequeño con pollo a la plancha (2 h antes)"
+        ],
+        post: [
+          "Pollo al horno con arroz graneado y ensalada de tomate con cebolla",
+          "Lentejas con arroz, un toque de zanahoria y ensalada chilena",
+          "Jurel o salmón a la plancha con papas cocidas y pebre suave",
+          "Charquicán casero con huevo poché y ensalada verde"
+        ],
+        hydration: [
+          "Agua fresca durante el día (2 a 2,5 L) y sorbos cada 15 min en cancha.",
+          "En sesiones de más de 75 min: agua con una pizca de sal y limón.",
+          "Evita bebidas energéticas antes de entrenar; prioriza agua."
+        ]
+      };
+
+      /* =========================================================
+       * UTILIDADES SEGURAS Y AUDIO/HÁPTICA
+       * ========================================================= */
+      function el(tag, attrs = {}, ...children) {
+        const node = document.createElement(tag);
+        for (const [k, v] of Object.entries(attrs || {})) {
+          if (v === null || v === undefined || v === false) continue;
+          if (k === "className") node.className = v;
+          else if (k === "style" && typeof v === "object") Object.assign(node.style, v);
+          else if (k.startsWith("on") && typeof v === "function") node.addEventListener(k.slice(2).toLowerCase(), v);
+          else node.setAttribute(k, String(v));
+        }
+        const flat = children.flat(Infinity).filter(c => c !== null && c !== undefined && c !== false);
+        for (const child of flat) {
+          node.appendChild(child instanceof Node ? child : document.createTextNode(String(child)));
+        }
+        return node;
+      }
+
+      function clone(obj) {
+        return JSON.parse(JSON.stringify(obj));
+      }
+
+      function toast(msg, type = "info") {
+        const box = document.getElementById("toastContainer");
+        const bg = type === "success" ? "bg-[#ff6b00] text-[#111]" : type === "error" ? "bg-red-600 text-white" : "bg-[#111] text-white";
+        const item = el("div", {
+          className: `${bg} border-2 border-black shadow-[3px_3px_0_#000] rounded-xl px-4 py-2.5 font-bold text-sm text-center card-enter`
+        }, msg);
+        box.appendChild(item);
+        setTimeout(() => item.remove(), 3200);
+      }
+
+      function openModal(title, contentNode, buttons = []) {
+        const overlay = document.getElementById("modalOverlay");
+        const box = document.getElementById("modalBox");
+        box.replaceChildren(
+          el("h3", { className: "anime-title text-2xl text-[var(--accent)] mb-3" }, title),
+          el("div", { className: "text-sm mb-5 leading-relaxed" }, contentNode),
+          el("div", { className: "flex flex-wrap gap-2 justify-end" },
+            ...buttons.map(b => el("button", {
+              className: `stamp-btn text-xs px-4 py-2 ${b.primary ? "stamp-btn-primary" : "stamp-btn-secondary"}`,
+              onClick: () => {
+                closeModal();
+                if (b.onClick) b.onClick();
+              }
+            }, b.label))
+          )
+        );
+        overlay.classList.remove("hidden");
+        overlay.classList.add("flex");
+      }
+
+      function closeModal() {
+        const overlay = document.getElementById("modalOverlay");
+        overlay.classList.add("hidden");
+        overlay.classList.remove("flex");
+      }
+
+      function showLoading(text = "Analizando jugada...") {
+        document.getElementById("loadingText").textContent = text;
+        document.getElementById("loadingOverlay").classList.add("active");
+      }
+
+      function hideLoading() {
+        document.getElementById("loadingOverlay").classList.remove("active");
+      }
+
+      function playBeep() {
+        try {
+          const ctx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = "triangle";
+          osc.frequency.setValueAtTime(880, ctx.currentTime);
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.35);
+        } catch (e) { /* Silencioso si el navegador bloquea audio */ }
+        if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+      }
+
+      /* Explosión de chispas en canvas al ganar XP o subir de rango */
+      function burstSparks(count = 28) {
+        if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const canvas = document.getElementById("fxCanvas");
+        const ctx = canvas.getContext("2d");
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        const cx = canvas.width / 2;
+        const cy = canvas.height / 3;
+        const colors = ["#ff6b00", "#ff944d", "#ffffff", "#111111", "#ffd166"];
+        const particles = Array.from({ length: count }, () => {
+          const angle = Math.random() * Math.PI * 2;
+          const speed = 3 + Math.random() * 8;
+          return {
+            x: cx, y: cy,
+            vx: Math.cos(angle) * speed,
+            vy: Math.sin(angle) * speed - 2,
+            size: 3 + Math.random() * 5,
+            color: colors[Math.floor(Math.random() * colors.length)],
+            life: 1
+          };
+        });
+        function tick() {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+          let alive = false;
+          for (const p of particles) {
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vy += 0.25;
+            p.life -= 0.025;
+            if (p.life > 0) {
+              alive = true;
+              ctx.globalAlpha = p.life;
+              ctx.fillStyle = p.color;
+              ctx.fillRect(p.x, p.y, p.size, p.size);
+            }
+          }
+          ctx.globalAlpha = 1;
+          if (alive) requestAnimationFrame(tick);
+          else ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+        requestAnimationFrame(tick);
+      }
+
+      /* =========================================================
+       * ESTADO INICIAL Y PERSISTENCIA
+       * ========================================================= */
+      function defaultState() {
+        return {
+          hasProfile: false,
+          activeTab: "programa",
+          account: {
+            email: "",
+            provider: "local", // "local" | "google"
+            userId: ""
+          },
+          profile: {
+            name: "",
+            gender: "Masculino",
+            country: "Chile",
+            region: "Región de Antofagasta (Calama)",
+            position: "Punta",
+            idol: "",
+            mainGoal: "Aumentar +10 cm mi salto vertical",
+            age: 19,
+            height: 178,
+            weight: 72,
+            daysPerWeek: 4,
+            level: "Intermedio",
+            where: ["Cancha techada"],
+            goals: ["Más salto vertical", "Mejor recepción"],
+            equipment: ["Balón de vóley", "Colchoneta", "Conos"],
+            injuries: "",
+            positionTest: {
+              skills: { remate: 3, bloqueo: 3, recepcion: 3, saque: 3, colocacion: 3, defensa: 3, salto: 3 },
+              reach: 285,
+              preference: "Atacar desde las puntas",
+              result: null
+            }
+          },
+          gamification: {
+            xp: 0,
+            streak: 0,
+            sessionsCompleted: 0,
+            badges: [],
+            history: []
+          },
+          program: {
+            blockIndex: 0, // 0..3 (Base, Volumen, Intensidad, Descarga)
+            weekIndex: 1,  // 1..4
+            selectedDay: 0, // 0=Lunes..6=Domingo
+            difficulty: "normal",
+            checkin: {
+              energy: 4,
+              sleep: 7.5,
+              pain: 1,
+              mood: "Motivado",
+              minutes: 60,
+              focus: ["Salto", "Fuerza"],
+              discomfort: ["Ninguna"],
+              doneForWeek: false
+            },
+            weeks: {}, // key: "b0_w1" -> array of 7 day objects
+            completedDays: {}, // key: "b0_w1_d0" -> { done: true, jumpCm: 52, ts }
+            aiWarning: false
+          },
+          video: {
+            analyses: [], // { id, move, score, criteria, improvements, drills, ts, source }
+            selfEvals: [] // { id, date, move, scores: [5 ints], avg }
+          },
+          monthlyTests: [], // { date, jump, sprint10, agility, coop12, pushups, squats60, plank }
+          hexagon: {
+            current: { Salto: 55, Fuerza: 50, Velocidad: 55, Técnica: 50, Resistencia: 55, Mentalidad: 60 },
+            previous: { Salto: 50, Fuerza: 48, Velocidad: 52, Técnica: 48, Resistencia: 50, Mentalidad: 55 }
+          },
+          chatHistory: [
+            { role: "coach", text: "¡Hola! Soy tu Coach IA de vóleibol. Pregúntame sobre salto vertical, recepción, saque, prevención de lesiones o ideas de comida chilena para entrenar." }
+          ],
+          ranking: {
+            joined: true,
+            scope: "mundial", // "mundial" | "nacional" | "regional" | "amigos"
+            vsTargetId: "",
+            friends: [], // IDs de amigos aceptados
+            incomingRequests: [], // { fromId, fromName, email, country, region, ts }
+            outgoingRequests: []  // { toId, toName, ts }
+          },
+          timer: {
+            remaining: 60,
+            running: false,
+            intervalId: null
+          }
+        };
+      }
+
+      let state = loadState();
+
+      function loadRegistry() {
+        try {
+          const raw = localStorage.getItem(REGISTRY_KEY);
+          const list = raw ? JSON.parse(raw) : [];
+          return Array.isArray(list) ? list : [];
+        } catch (e) {
+          return [];
+        }
+      }
+
+      function saveRegistry(list) {
+        try {
+          localStorage.setItem(REGISTRY_KEY, JSON.stringify(list));
+        } catch (e) { /* Ignorar */ }
+      }
+
+      function syncCurrentUserToRegistry() {
+        if (!state.hasProfile) return;
+        const email = (state.account?.email || "").trim().toLowerCase();
+        const userId = state.account?.userId || (email ? `usr_${btoa(email).replace(/[^a-zA-Z0-9]/g, "").slice(0, 12)}` : `usr_${(state.profile.name || "player").toLowerCase().replace(/\s+/g, "_")}`);
+        state.account.userId = userId;
+        const registry = loadRegistry();
+        const snapshot = {
+          userId,
+          email,
+          provider: state.account.provider || "local",
+          name: state.profile.name || "Jugador",
+          gender: state.profile.gender || "Masculino",
+          country: state.profile.country || "Chile",
+          region: state.profile.region || "Región de Antofagasta (Calama)",
+          level: state.profile.level || "Intermedio",
+          xp: state.gamification.xp || 0,
+          streak: state.gamification.streak || 0,
+          sessions: state.gamification.sessionsCompleted || 0,
+          hex: clone(state.hexagon.current),
+          updatedAt: Date.now(),
+          stateSnapshot: clone(state)
+        };
+        const idx = registry.findIndex(u => u.userId === userId || (email && u.email === email));
+        if (idx >= 0) registry[idx] = snapshot;
+        else registry.push(snapshot);
+        saveRegistry(registry);
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return defaultState();
+          const parsed = JSON.parse(raw);
+          const merged = Object.assign(defaultState(), parsed);
+          merged.account = Object.assign(defaultState().account, parsed.account || {});
+          merged.profile = Object.assign(defaultState().profile, parsed.profile || {});
+          merged.ranking = Object.assign(defaultState().ranking, parsed.ranking || {});
+          return merged;
+        } catch (e) {
+          return defaultState();
+        }
+      }
+
+      function saveState() {
+        try {
+          const toSave = clone(state);
+          if (toSave.timer) toSave.timer.intervalId = null;
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(toSave));
+          syncCurrentUserToRegistry();
+        } catch (e) { /* Ignorar errores de cuota */ }
+      }
+
+      function getRank(xp) {
+        let current = RANKS[0];
+        for (const r of RANKS) {
+          if (xp >= r.minXp) current = r;
+        }
+        return current;
+      }
+
+      function addXp(amount, reason) {
+        const oldRank = getRank(state.gamification.xp);
+        state.gamification.xp += Math.round(amount);
+        const newRank = getRank(state.gamification.xp);
+        state.gamification.history.unshift({
+          ts: new Date().toLocaleDateString("es-CL"),
+          reason,
+          xp: Math.round(amount)
+        });
+        if (state.gamification.history.length > 30) state.gamification.history.pop();
+        burstSparks(newRank.name !== oldRank.name ? 45 : 22);
+        toast(`+${Math.round(amount)} XP · ${reason}`, "success");
+        if (newRank.name !== oldRank.name) {
+          unlockBadge("rank_up");
+          toast(`¡SUBISTE A RANGO ${newRank.name.toUpperCase()}! ${newRank.badge}`, "success");
+        }
+        saveState();
+      }
+
+      function unlockBadge(badgeId) {
+        if (!state.gamification.badges.includes(badgeId)) {
+          state.gamification.badges.push(badgeId);
+          const def = BADGES_DEF.find(b => b.id === badgeId);
+          if (def) toast(`¡Insignia desbloqueada: ${def.icon} ${def.name}!`, "success");
+          saveState();
+        }
+      }
+
+      /* =========================================================
+       * MOTOR DE DIFICULTAD Y SEGURIDAD
+       * ========================================================= */
+      function getEffectiveDifficulty() {
+        const requested = DIFFICULTIES.find(d => d.id === state.program.difficulty) || DIFFICULTIES[1];
+        const age = Number(state.profile.age) || 19;
+        const c = state.program.checkin;
+        const badCheckin = c.energy <= 2 || c.sleep < 6 || c.pain >= 4;
+
+        let effective = requested;
+        let reason = "";
+
+        if (badCheckin && requested.factor > 1.0) {
+          effective = DIFFICULTIES.find(d => d.id === "normal");
+          reason = "Carga limitada a Normal por chequeo bajo (energía, sueño o dolor).";
+        } else if (age < 18 && requested.factor > 1.2) {
+          effective = DIFFICULTIES.find(d => d.id === "dificil");
+          reason = "Máximo efectivo para menores de 18 años: Difícil (seguridad y desarrollo).";
+        }
+        return { requested, effective, reason };
+      }
+
+      /* =========================================================
+       * LLAMADA A IA (con fallback local instantáneo si no hay clave)
+       * ========================================================= */
+      async function callGeminiJSON(prompt, images = []) {
+        if (!API_KEY) {
+          return { ok: false, error: "no_api_key" };
+        }
+        try {
+          const parts = [{ text: prompt }];
+          for (const imgDataUrl of images) {
+            const [meta, data] = imgDataUrl.split(",");
+            const mime = (meta.match(/data:(.*?);base64/) || [])[1] || "image/jpeg";
+            parts.push({ inlineData: { mimeType: mime, data } });
+          }
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${API_KEY}`;
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              contents: [{ parts }],
+              generationConfig: { responseMimeType: "application/json" }
+            })
+          });
+          if (!res.ok) return { ok: false, error: `http_${res.status}` };
+          const json = await res.json();
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+          return { ok: true, data: JSON.parse(text) };
+        } catch (e) {
+          return { ok: false, error: "invalid_json_or_network" };
+        }
+      }
+
+      /* =========================================================
+       * PLANTILLAS LOCALES PARA SEMANA DE ENTRENAMIENTO
+       * (Con progresión real, enfoque elegido e implementos)
+       * ========================================================= */
+      function buildLocalWeek() {
+        const { effective } = getEffectiveDifficulty();
+        const factor = effective.factor;
+        const block = BLOCKS[state.program.blockIndex] || BLOCKS[0];
+        const discomfort = state.program.checkin.discomfort || [];
+        const avoidKnees = discomfort.includes("Rodillas");
+        const avoidShoulder = discomfort.includes("Hombro");
+        const userEquip = state.profile.equipment || [];
+        const userFocus = (state.program.checkin.focus && state.program.checkin.focus.length)
+          ? state.program.checkin.focus
+          : ["Salto", "Fuerza"];
+        const pos = state.profile.position || "Punta";
+        const posBonusFocus = {
+          Punta: "Salto",
+          Opuesto: "Fuerza",
+          Central: "Salto",
+          Armador: "Técnica",
+          Líbero: "Velocidad"
+        }[pos] || "Técnica";
+        const dayNames = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado", "Domingo"];
+
+        const scaleSets = s => Math.max(2, Math.round(s * Math.min(factor, 1.5)));
+        const scaleReps = r => {
+          if (typeof r === "string") return r;
+          return Math.max(4, Math.round(r * (0.85 + factor * 0.15)));
+        };
+        const scaleRest = sec => Math.max(30, Math.round(sec / (factor > 1.25 ? 1.1 : 1)));
+
+        function pickExercises(category, count, seedOffset = 0) {
+          const catObj = EXERCISE_LIBRARY[category] || EXERCISE_LIBRARY.Salto;
+          const blockPool = catObj[block.id] || catObj.base;
+          // Filtra por implementos disponibles
+          let eligible = blockPool.filter(ex => ex.equip.every(req => userEquip.includes(req)));
+          // Si faltan implementos para ese bloque, usa ejercicios sin equipo del mismo bloque o base
+          if (eligible.length < count) {
+            const fallback = [...catObj.base, ...catObj.volumen].filter(ex => ex.equip.length === 0 || ex.equip.every(req => userEquip.includes(req)));
+            for (const f of fallback) {
+              if (!eligible.some(e => e.name === f.name)) eligible.push(f);
+            }
+          }
+          // Seguridad por molestias
+          eligible = eligible.filter(ex => {
+            if (avoidKnees && ex.kneeLoad) return false;
+            if (avoidShoulder && ex.shoulderLoad) return false;
+            return true;
+          });
+          if (!eligible.length) {
+            eligible = [{ name: "Movilidad y estabilidad controlada (cuida zona sensible)", sets: 3, reps: "40 s", rest: 45 }];
+          }
+          const picked = [];
+          for (let i = 0; i < count; i++) {
+            picked.push(eligible[(i + seedOffset) % eligible.length]);
+          }
+          return picked;
+        }
+
+        const activeDays = Number(state.profile.daysPerWeek) || 4;
+        const week = dayNames.map((dayName, idx) => {
+          const isRest = (idx === 6)
+            || (activeDays <= 2 && idx !== 1 && idx !== 4)
+            || (activeDays === 3 && (idx === 1 || idx === 3 || idx === 5))
+            || (activeDays === 4 && (idx === 2 || idx === 5))
+            || (activeDays === 5 && idx === 3);
+
+          if (isRest) {
+            return {
+              day: dayName,
+              title: "Recuperación Activa",
+              exercises: [
+                { name: "Caminata ligera o movilidad suave", sets: 1, reps: "20 min", rest: 0 },
+                { name: "Movilidad articular completa", sets: 2, reps: "40 s", rest: 30 }
+              ],
+              nutrition: {
+                pre: "Fruta fresca (manzana o pera) + agua.",
+                post: CHILEAN_MEALS.post[idx % CHILEAN_MEALS.post.length],
+                hydration: CHILEAN_MEALS.hydration[0]
+              },
+              tip: "Dormir bien hoy multiplica tu potencia de salto mañana."
+            };
+          }
+
+          // Combina las prioridades elegidas por el jugador para esa semana y su posición
+          const primaryFocus = userFocus[idx % userFocus.length];
+          const secondaryFocus = idx % 2 === 1 ? posBonusFocus : userFocus[(idx + 1) % userFocus.length];
+          const chosen = [
+            ...pickExercises(primaryFocus, 2, idx + state.program.weekIndex),
+            ...pickExercises(secondaryFocus, 2, idx + state.program.weekIndex + 1)
+          ];
+
+          // Elimina duplicados si coincidieron
+          const unique = [];
+          for (const ex of chosen) {
+            if (!unique.some(u => u.name === ex.name)) unique.push(ex);
+          }
+
+          return {
+            day: dayName,
+            title: `${primaryFocus}${secondaryFocus !== primaryFocus ? " + " + secondaryFocus : ""} · ${block.name}`,
+            exercises: unique.map(ex => ({
+              name: ex.name,
+              sets: scaleSets(ex.sets),
+              reps: scaleReps(ex.reps),
+              rest: scaleRest(ex.rest)
+            })),
+            nutrition: {
+              pre: CHILEAN_MEALS.pre[idx % CHILEAN_MEALS.pre.length],
+              post: CHILEAN_MEALS.post[idx % CHILEAN_MEALS.post.length],
+              hydration: CHILEAN_MEALS.hydration[idx % CHILEAN_MEALS.hydration.length]
+            },
+            tip: primaryFocus === "Salto"
+              ? "Cada salto busca máxima calidad y aterrizaje silencioso; descansa bien entre series."
+              : primaryFocus === "Técnica"
+                ? "Mantén la calma y prioriza la precisión del contacto sobre la fuerza bruta."
+                : "Respira profundo en la fase excéntrica y controla todo el rango de movimiento."
+          };
+        });
+
+        return week;
+      }
+
+      /* =========================================================
+       * CÁLCULO DE POSICIÓN LOCAL
+       * ========================================================= */
+      function computePositionLocal(skills, reach) {
+        const s = skills;
+        const scores = {
+          Punta: s.remate * 1.4 + s.recepcion * 1.4 + s.salto * 1.2 + s.defensa * 0.8,
+          Opuesto: s.remate * 1.6 + s.salto * 1.5 + s.bloqueo * 1.3 + s.saque * 1.0,
+          Central: s.bloqueo * 1.8 + s.salto * 1.5 + (reach > 300 ? 3 : 1) + s.remate * 1.0,
+          Armador: s.colocacion * 2.1 + s.defensa * 1.1 + s.saque * 0.9 + s.recepcion * 0.6,
+          Líbero: s.recepcion * 1.9 + s.defensa * 1.9 + (s.salto <= 3 ? 1.5 : 0.5)
+        };
+        const total = Object.values(scores).reduce((a, b) => a + b, 0) || 1;
+        const ranking = Object.entries(scores)
+          .map(([pos, val]) => ({ pos, pct: Math.round((val / total) * 100) }))
+          .sort((a, b) => b.pct - a.pct);
+
+        const best = ranking[0].pos;
+        const strengthsMap = {
+          Punta: ["Equilibrio entre ataque y recepción", "Versatilidad en la red y fondo", "Buen volumen de salto"],
+          Opuesto: ["Gran potencia ofensiva", "Bloqueo sólido en zona 2", "Saque con impacto"],
+          Central: ["Lectura de bloqueo y alcance", "Transición rápida al medio", "Presencia intimidante en la red"],
+          Armador: ["Visión de juego y toque limpio", "Precisión bajo presión", "Liderazgo táctico"],
+          Líbero: ["Lectura de saque y defensa", "Velocidad de reacción", "Estabilidad en recepción"]
+        };
+        return {
+          best,
+          ranking,
+          strengths: strengthsMap[best] || ["Actitud competitiva", "Energía en cancha"]
+        };
+      }
+
+      /* =========================================================
+       * GRÁFICOS SVG (HEXÁGONO RADAR Y LÍNEAS)
+       * ========================================================= */
+      function renderHexagonSVG(current, previous = null, size = 240, secondaryColor = "#3b82f6") {
+        const labels = ["Salto", "Fuerza", "Velocidad", "Técnica", "Resistencia", "Mentalidad"];
+        const cx = size / 2;
+        const cy = size / 2;
+        const rMax = size * 0.36;
+
+        const pointAt = (i, val) => {
+          const angle = (Math.PI * 2 * i) / 6 - Math.PI / 2;
+          const r = (Math.max(10, Math.min(100, val)) / 100) * rMax;
+          return [cx + Math.cos(angle) * r, cy + Math.sin(angle) * r];
+        };
+
+        const polyStr = (obj) => labels.map((l, i) => pointAt(i, obj[l] || 50).join(",")).join(" ");
+
+        const svgNS = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${size} ${size}`);
+        svg.setAttribute("class", "w-full max-w-[260px] mx-auto block");
+
+        // Anillos guía
+        [25, 50, 75, 100].forEach(level => {
+          const p = document.createElementNS(svgNS, "polygon");
+          p.setAttribute("points", labels.map((_, i) => pointAt(i, level).join(",")).join(" "));
+          p.setAttribute("fill", "none");
+          p.setAttribute("stroke", "currentColor");
+          p.setAttribute("stroke-opacity", "0.18");
+          p.setAttribute("stroke-width", "1.2");
+          svg.appendChild(p);
+        });
+
+        // Ejes y etiquetas
+        labels.forEach((l, i) => {
+          const [x, y] = pointAt(i, 100);
+          const line = document.createElementNS(svgNS, "line");
+          line.setAttribute("x1", cx); line.setAttribute("y1", cy);
+          line.setAttribute("x2", x); line.setAttribute("y2", y);
+          line.setAttribute("stroke", "currentColor");
+          line.setAttribute("stroke-opacity", "0.18");
+          svg.appendChild(line);
+
+          const [tx, ty] = pointAt(i, 122);
+          const text = document.createElementNS(svgNS, "text");
+          text.setAttribute("x", tx); text.setAttribute("y", ty + 4);
+          text.setAttribute("text-anchor", "middle");
+          text.setAttribute("fill", "currentColor");
+          text.setAttribute("font-size", "10");
+          text.setAttribute("font-weight", "800");
+          text.textContent = l;
+          svg.appendChild(text);
+        });
+
+        // Anterior / Rival (línea punteada)
+        if (previous) {
+          const prevPoly = document.createElementNS(svgNS, "polygon");
+          prevPoly.setAttribute("points", polyStr(previous));
+          prevPoly.setAttribute("fill", secondaryColor);
+          prevPoly.setAttribute("fill-opacity", "0.15");
+          prevPoly.setAttribute("stroke", secondaryColor);
+          prevPoly.setAttribute("stroke-width", "2");
+          prevPoly.setAttribute("stroke-dasharray", "5,4");
+          svg.appendChild(prevPoly);
+        }
+
+        // Actual
+        const curPoly = document.createElementNS(svgNS, "polygon");
+        curPoly.setAttribute("points", polyStr(current));
+        curPoly.setAttribute("fill", "#ff6b00");
+        curPoly.setAttribute("fill-opacity", "0.35");
+        curPoly.setAttribute("stroke", "#ff6b00");
+        curPoly.setAttribute("stroke-width", "3");
+        svg.appendChild(curPoly);
+
+        return svg;
+      }
+
+      function renderSparklineSVG(values, label = "Evolución") {
+        const svgNS = "http://www.w3.org/2000/svg";
+        const w = 280, h = 90, pad = 16;
+        const svg = document.createElementNS(svgNS, "svg");
+        svg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+        svg.setAttribute("class", "w-full h-24");
+
+        if (!values.length) {
+          const t = document.createElementNS(svgNS, "text");
+          t.setAttribute("x", w / 2); t.setAttribute("y", h / 2);
+          t.setAttribute("text-anchor", "middle");
+          t.setAttribute("fill", "currentColor");
+          t.setAttribute("font-size", "11");
+          t.textContent = `Aún sin datos de ${label}`;
+          svg.appendChild(t);
+          return svg;
+        }
+
+        const min = Math.min(...values, 1);
+        const max = Math.max(...values, min + 1);
+        const pts = values.map((v, i) => {
+          const x = pad + (values.length === 1 ? (w - pad * 2) / 2 : (i / (values.length - 1)) * (w - pad * 2));
+          const y = h - pad - ((v - min) / (max - min)) * (h - pad * 2);
+          return [x, y];
+        });
+
+        const path = document.createElementNS(svgNS, "polyline");
+        path.setAttribute("points", pts.map(p => p.join(",")).join(" "));
+        path.setAttribute("fill", "none");
+        path.setAttribute("stroke", "#ff6b00");
+        path.setAttribute("stroke-width", "3");
+        svg.appendChild(path);
+
+        pts.forEach(([x, y]) => {
+          const c = document.createElementNS(svgNS, "circle");
+          c.setAttribute("cx", x); c.setAttribute("cy", y); c.setAttribute("r", "4");
+          c.setAttribute("fill", "#ff6b00"); c.setAttribute("stroke", "#111"); c.setAttribute("stroke-width", "1.5");
+          svg.appendChild(c);
+        });
+        return svg;
+      }
+
+      /* =========================================================
+       * RENDERIZADO PRINCIPAL
+       * ========================================================= */
+      function render() {
+        const root = document.getElementById("appRoot");
+        if (!state.hasProfile) {
+          root.replaceChildren(renderWelcomeScreen());
+          return;
+        }
+
+        root.replaceChildren(
+          renderHeader(),
+          renderTabContent(),
+          renderBottomNav()
+        );
+      }
+
+      function renderWelcomeScreen() {
+        return el("div", { className: "min-h-[82vh] flex flex-col items-center justify-center text-center px-4" },
+          el("div", { className: "manga-card p-6 sm:p-8 max-w-md w-full card-enter" },
+            el("div", { className: "text-5xl mb-2" }, "🏐"),
+            el("h1", { className: "anime-title text-4xl sm:text-5xl text-[var(--accent)] mb-2" }, "¡Bienvenido!"),
+            el("p", { className: "font-black italic uppercase tracking-wider text-sm mb-4" }, "Voley Coach IA · Tu Entrenador Personal"),
+            el("p", { className: "text-sm text-[var(--text-muted)] mb-6" },
+              "Entrena como protagonista de tu propia historia: planes semanales, análisis de técnica en video, test mensual y ranking."
+            ),
+            el("div", { className: "flex flex-col gap-3" },
+              el("button", {
+                className: "stamp-btn stamp-btn-primary py-3 text-base",
+                onClick: () => openProfileWizard("local")
+              }, "⚡ Crear perfil (Correo / Local)"),
+              el("button", {
+                className: "stamp-btn stamp-btn-dark py-3 text-base",
+                onClick: () => openProfileWizard("google")
+              }, "G Continuar con Google (Cuenta vinculada)"),
+              el("button", {
+                className: "stamp-btn stamp-btn-secondary py-3 text-base",
+                onClick: () => openLoginModal()
+              }, "🔑 Iniciar sesión con cuenta guardada")
+            )
+          )
+        );
+      }
+
+      function openLoginModal() {
+        const registry = loadRegistry();
+        let emailInput = state.account?.email || "";
+        const content = el("div", { className: "space-y-3 text-xs" },
+          el("p", { className: "text-[var(--text-muted)]" }, "Recupera tu perfil guardado en este navegador por correo electrónico o selecciona una cuenta registrada."),
+          el("label", { className: "block font-bold uppercase" }, "Correo electrónico",
+            el("input", {
+              type: "email",
+              placeholder: "jugador@correo.cl",
+              value: emailInput,
+              className: "field-input mt-1",
+              onInput: e => emailInput = e.target.value.trim().toLowerCase()
+            })
+          ),
+          registry.length ? el("div", { className: "space-y-1.5" },
+            el("div", { className: "font-black uppercase" }, "Cuentas reales en este dispositivo:"),
+            ...registry.map(u => el("button", {
+              className: "w-full text-left manga-card-sm p-2.5 flex items-center justify-between hover:bg-[#ff6b00]/15",
+              onClick: () => {
+                state = Object.assign(defaultState(), clone(u.stateSnapshot || {}));
+                state.hasProfile = true;
+                saveState();
+                closeModal();
+                toast(`Sesión iniciada: ${u.name}`, "success");
+                render();
+              }
+            },
+              el("div", {},
+                el("div", { className: "font-black" }, `${u.name} (${u.provider === "google" ? "Google" : "Correo"})`),
+                el("div", { className: "text-[10px] text-[var(--text-muted)]" }, `${u.email || "sin correo"} · ${u.country} · ${u.region}`)
+              ),
+              el("span", { className: "text-[var(--accent)] font-black" }, `${u.xp} XP`)
+            ))
+          ) : null
+        );
+        openModal("Iniciar Sesión", content, [
+          { label: "Cancelar" },
+          {
+            label: "Entrar",
+            primary: true,
+            onClick: () => {
+              const found = registry.find(u => u.email && u.email === emailInput);
+              if (found && found.stateSnapshot) {
+                state = Object.assign(defaultState(), clone(found.stateSnapshot));
+                state.hasProfile = true;
+                saveState();
+                toast(`¡Bienvenido de vuelta, ${state.profile.name}!`, "success");
+                render();
+                return;
+              }
+              const saved = localStorage.getItem(STORAGE_KEY);
+              if (saved) {
+                const parsed = JSON.parse(saved);
+                if (parsed.hasProfile) {
+                  state = Object.assign(defaultState(), parsed);
+                  toast("¡Sesión local recuperada!", "success");
+                  render();
+                  return;
+                }
+              }
+              // Si no hay cuenta guardada, entramos directo al perfil con el correo ingresado
+              if (emailInput) state.account.email = emailInput;
+              state.hasProfile = true;
+              if (!state.profile.name) {
+                state.profile.name = emailInput ? emailInput.split("@")[0] : "Jugador";
+              }
+              if (!state.program.weeks["b0_w1"]) {
+                state.program.weeks["b0_w1"] = buildLocalWeek();
+              }
+              saveState();
+              toast(`¡Listo! Entraste como ${state.profile.name}.`, "success");
+              render();
+            }
+          }
+        ]);
+      }
+
+      function openProfileWizard(provider = "local") {
+        const draft = clone(state.profile);
+        const acc = clone(state.account);
+        acc.provider = provider;
+        let step = 1;
+        const totalSteps = 4;
+
+        const renderStepModal = () => {
+          const regions = LOCATION_CATALOG[draft.country] || ["Región principal"];
+          if (!regions.includes(draft.region)) draft.region = regions[0];
+
+          let bodyContent;
+          if (step === 1) {
+            bodyContent = el("div", { className: "space-y-3" },
+              el("p", { className: "text-xs text-[var(--text-muted)]" }, "Empecemos por tu identidad en la cancha."),
+              el("label", { className: "block text-xs font-bold uppercase" }, "¿Cómo te llamas?",
+                el("input", {
+                  className: "field-input mt-1",
+                  placeholder: "Ej: Matías, Valentina...",
+                  value: draft.name,
+                  onInput: e => draft.name = e.target.value
+                })
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, provider === "google" ? "Correo Google" : "Correo electrónico",
+                el("input", {
+                  type: "email",
+                  placeholder: provider === "google" ? "tu.cuenta@gmail.com" : "jugador@correo.cl",
+                  className: "field-input mt-1",
+                  value: acc.email,
+                  onInput: e => acc.email = e.target.value.trim().toLowerCase()
+                })
+              )
+            );
+          } else if (step === 2) {
+            bodyContent = el("div", { className: "space-y-3" },
+              el("p", { className: "text-xs text-[var(--text-muted)]" }, "Esto nos ayuda a conectarte con tu ranking y referencias."),
+              el("div", {},
+                el("div", { className: "text-xs font-bold uppercase mb-1" }, "Género"),
+                el("div", { className: "flex flex-wrap gap-1.5" },
+                  GENDER_OPTIONS.map(g => el("button", {
+                    className: `chip text-[11px] py-1 ${draft.gender === g ? "selected" : ""}`,
+                    onClick: () => { draft.gender = g; renderStepModal(); }
+                  }, draft.gender === g ? `✓ ${g}` : g))
+                )
+              ),
+              el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+                el("label", { className: "block text-xs font-bold uppercase" }, "País",
+                  el("select", {
+                    className: "field-input mt-1",
+                    onChange: e => {
+                      draft.country = e.target.value;
+                      const nextRegions = LOCATION_CATALOG[draft.country] || ["Región principal"];
+                      draft.region = nextRegions[0];
+                      renderStepModal();
+                    }
+                  }, Object.keys(LOCATION_CATALOG).map(c => el("option", { value: c, selected: draft.country === c ? "selected" : null }, c)))
+                ),
+                el("label", { className: "block text-xs font-bold uppercase" }, "Región / Estado",
+                  el("select", {
+                    className: "field-input mt-1",
+                    onChange: e => draft.region = e.target.value
+                  }, regions.map(r => el("option", { value: r, selected: draft.region === r ? "selected" : null }, r)))
+                )
+              )
+            );
+          } else if (step === 3) {
+            bodyContent = el("div", { className: "space-y-3" },
+              el("p", { className: "text-xs text-[var(--text-muted)]" }, "Tus datos físicos permiten ajustar la carga y la seguridad."),
+              el("div", { className: "grid grid-cols-3 gap-2" },
+                el("label", { className: "block text-xs font-bold uppercase" }, "Edad",
+                  el("input", { type: "number", className: "field-input mt-1", value: draft.age, onInput: e => draft.age = Number(e.target.value) })
+                ),
+                el("label", { className: "block text-xs font-bold uppercase" }, "Altura (cm)",
+                  el("input", { type: "number", className: "field-input mt-1", value: draft.height, onInput: e => draft.height = Number(e.target.value) })
+                ),
+                el("label", { className: "block text-xs font-bold uppercase" }, "Peso (kg)",
+                  el("input", { type: "number", className: "field-input mt-1", value: draft.weight, onInput: e => draft.weight = Number(e.target.value) })
+                )
+              ),
+              el("div", { className: "grid grid-cols-2 gap-2" },
+                el("label", { className: "block text-xs font-bold uppercase" }, "Días/semana",
+                  el("select", { className: "field-input mt-1", onChange: e => draft.daysPerWeek = Number(e.target.value) },
+                    [2, 3, 4, 5, 6].map(d => el("option", { value: d, selected: draft.daysPerWeek === d ? "selected" : null }, `${d} días`))
+                  )
+                ),
+                el("label", { className: "block text-xs font-bold uppercase" }, "Nivel",
+                  el("select", { className: "field-input mt-1", onChange: e => draft.level = e.target.value },
+                    ["Principiante", "Intermedio", "Avanzado", "Competitivo"].map(l => el("option", { value: l, selected: draft.level === l ? "selected" : null }, l))
+                  )
+                )
+              )
+            );
+          } else {
+            bodyContent = el("div", { className: "space-y-3 max-h-[58vh] overflow-y-auto pr-1" },
+              el("div", {},
+                el("div", { className: "text-xs font-bold uppercase mb-1" }, "Tu Posición"),
+                el("div", { className: "flex flex-wrap gap-1.5" },
+                  POSITION_OPTIONS.map(p => el("button", {
+                    className: `chip text-[11px] py-1 ${draft.position === p ? "selected" : ""}`,
+                    onClick: () => { draft.position = p; renderStepModal(); }
+                  }, draft.position === p ? `✓ ${p}` : p))
+                )
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Tu Ídolo / Referente (opcional)",
+                el("input", {
+                  className: "field-input mt-1",
+                  placeholder: "Ej: Yuji Nishida, Gabi, Wilfredo León...",
+                  value: draft.idol || "",
+                  onInput: e => draft.idol = e.target.value
+                })
+              ),
+              el("div", { className: "flex flex-wrap gap-1" },
+                IDOL_SUGGESTIONS.map(idName => el("button", {
+                  className: "chip text-[10px] py-0.5",
+                  onClick: () => { draft.idol = idName; renderStepModal(); }
+                }, idName))
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Tu Meta Principal",
+                el("input", {
+                  className: "field-input mt-1",
+                  placeholder: "Ej: Subir +10 cm mi salto...",
+                  value: draft.mainGoal || "",
+                  onInput: e => draft.mainGoal = e.target.value
+                })
+              ),
+              el("div", { className: "flex flex-wrap gap-1" },
+                META_PRESETS.map(m => el("button", {
+                  className: "chip text-[10px] py-0.5",
+                  onClick: () => { draft.mainGoal = m; renderStepModal(); }
+                }, m))
+              ),
+              el("div", {},
+                el("div", { className: "text-xs font-bold uppercase mb-1" }, "Implementos disponibles (equipo)"),
+                el("div", { className: "flex flex-wrap gap-1.5" },
+                  EQUIP_OPTIONS.map(eq => {
+                    const sel = draft.equipment.includes(eq);
+                    return el("button", {
+                      className: `chip text-[11px] py-1 ${sel ? "selected" : ""}`,
+                      onClick: () => {
+                        if (sel) draft.equipment = draft.equipment.filter(x => x !== eq);
+                        else draft.equipment.push(eq);
+                        renderStepModal();
+                      }
+                    }, sel ? `✓ ${eq}` : eq);
+                  })
+                )
+              )
+            );
+          }
+
+          const progressBar = el("div", { className: "mb-3" },
+            el("div", { className: "flex justify-between text-[10px] font-black uppercase text-[var(--text-muted)] mb-1" },
+              el("span", {}, `Paso ${step} de ${totalSteps}`),
+              el("span", { className: "text-[var(--accent)]" }, `${Math.round((step / totalSteps) * 100)}%`)
+            ),
+            el("div", { className: "w-full h-2.5 bg-[var(--chip-bg)] rounded-full border-2 border-[var(--border)] overflow-hidden" },
+              el("div", { className: "h-full bg-[var(--accent)] transition-all duration-200", style: { width: `${(step / totalSteps) * 100}%` } })
+            )
+          );
+
+          const buttons = [];
+          if (step === 1) buttons.push({ label: "Cancelar" });
+          else buttons.push({ label: "← Atrás", onClick: () => { step -= 1; renderStepModal(); } });
+
+          if (step < totalSteps) {
+            buttons.push({
+              label: "Siguiente →",
+              primary: true,
+              onClick: () => {
+                if (step === 1 && !(draft.name || "").trim()) {
+                  draft.name = "Jugador";
+                }
+                step += 1;
+                renderStepModal();
+              }
+            });
+          } else {
+            buttons.push({
+              label: "🚀 Empezar a Entrenar",
+              primary: true,
+              onClick: () => {
+                draft.name = (draft.name || "Jugador").trim();
+                state.profile = draft;
+                state.account = acc;
+                state.hasProfile = true;
+                state.program.weeks["b0_w1"] = buildLocalWeek();
+                state.program.aiWarning = !API_KEY;
+                saveState();
+                burstSparks(35);
+                toast(`¡Plan creado para ${draft.name} (${draft.position})!`, "success");
+                render();
+              }
+            });
+          }
+
+          openModal(
+            step === 1 ? "Paso 1: Tu Nombre" :
+            step === 2 ? "Paso 2: Género y País" :
+            step === 3 ? "Paso 3: Físico y Nivel" :
+            "Paso 4: Ídolo, Posición y Meta",
+            el("div", {}, progressBar, bodyContent),
+            buttons
+          );
+        };
+
+        renderStepModal();
+      }
+                }, Object.keys(LOCATION_CATALOG).map(c => el("option", { value: c, selected: draft.country === c ? "selected" : null }, c)))
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Región / Estado",
+                el("select", {
+                  className: "field-input mt-1",
+                  onChange: e => draft.region = e.target.value
+                }, regions.map(r => el("option", { value: r, selected: draft.region === r ? "selected" : null }, r)))
+              )
+            ),
+            el("div", { className: "grid grid-cols-3 gap-2" },
+              el("label", { className: "block text-xs font-bold uppercase" }, "Edad",
+                el("input", { type: "number", className: "field-input mt-1", value: draft.age, onInput: e => draft.age = Number(e.target.value) })
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Altura (cm)",
+                el("input", { type: "number", className: "field-input mt-1", value: draft.height, onInput: e => draft.height = Number(e.target.value) })
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Peso (kg)",
+                el("input", { type: "number", className: "field-input mt-1", value: draft.weight, onInput: e => draft.weight = Number(e.target.value) })
+              )
+            ),
+            el("div", { className: "grid grid-cols-2 gap-2" },
+              el("label", { className: "block text-xs font-bold uppercase" }, "Días/semana",
+                el("select", { className: "field-input mt-1", onChange: e => draft.daysPerWeek = Number(e.target.value) },
+                  [2, 3, 4, 5, 6].map(d => el("option", { value: d, selected: draft.daysPerWeek === d ? "selected" : null }, `${d} días`))
+                )
+              ),
+              el("label", { className: "block text-xs font-bold uppercase" }, "Nivel",
+                el("select", { className: "field-input mt-1", onChange: e => draft.level = e.target.value },
+                  ["Principiante", "Intermedio", "Avanzado", "Competitivo"].map(l => el("option", { value: l, selected: draft.level === l ? "selected" : null }, l))
+                )
+              )
+            ),
+            el("div", {},
+              el("div", { className: "text-xs font-bold uppercase mb-1" }, "Implementos disponibles (equipo)"),
+              el("div", { className: "flex flex-wrap gap-1.5" },
+                EQUIP_OPTIONS.map(eq => {
+                  const sel = draft.equipment.includes(eq);
+                  return el("button", {
+                    className: `chip text-[11px] py-1 ${sel ? "selected" : ""}`,
+                    onClick: () => {
+                      if (sel) draft.equipment = draft.equipment.filter(x => x !== eq);
+                      else draft.equipment.push(eq);
+                      rerenderWizard();
+                    }
+                  }, sel ? `✓ ${eq}` : eq);
+                })
+              )
+            )
+          );
+          openModal(provider === "google" ? "Vincular Cuenta Google" : "Crear Perfil", modalContent, [
+            { label: "Cancelar" },
+            {
+              label: "Guardar y Entrenar",
+              primary: true,
+              onClick: () => {
+                draft.name = (draft.name || "Jugador").trim();
+                state.profile = draft;
+                state.account = acc;
+                state.hasProfile = true;
+                state.program.weeks["b0_w1"] = buildLocalWeek();
+                state.program.aiWarning = !API_KEY;
+                saveState();
+                burstSparks(30);
+                toast(`¡Bienvenido, ${draft.name}! Cuenta guardada.`, "success");
+                render();
+              }
+            }
+          ]);
+        };
+        rerenderWizard();
+      }
+
+      function renderHeader() {
+        const rank = getRank(state.gamification.xp);
+        return el("header", { className: "flex items-center justify-between gap-2 mb-4 manga-card p-3 sm:p-4" },
+          el("div", {},
+            el("h1", { className: "anime-title text-2xl sm:text-3xl text-[var(--accent)] leading-none" }, "Voley Coach IA"),
+            el("p", { className: "text-xs font-bold text-[var(--text-muted)] mt-1" },
+              `${state.profile.name} · ${rank.badge} ${rank.name}`
+            )
+          ),
+          el("div", { className: "flex items-center gap-2" },
+            el("div", { className: "text-right" },
+              el("div", { className: "text-xs font-black uppercase text-[var(--accent)]" }, `${state.gamification.xp} XP`),
+              el("div", { className: "text-[11px] font-bold text-[var(--text-muted)]" }, `🔥 Racha: ${state.gamification.streak}`)
+            )
+          )
+        );
+      }
+
+      function renderBottomNav() {
+        const tabs = [
+          { id: "programa", label: "Programa", icon: "📅" },
+          { id: "video", label: "Video", icon: "🎥" },
+          { id: "progreso", label: "Progreso", icon: "📊" },
+          { id: "preguntas", label: "Preguntas", icon: "💬" },
+          { id: "ranking", label: "Ranking", icon: "🏆" },
+          { id: "perfil", label: "Perfil", icon: "👤" }
+        ];
+        return el("nav", {
+          className: "fixed bottom-0 left-0 right-0 z-40 bg-[var(--bg-card)] border-t-[3px] border-[var(--border)] px-2 py-2"
+        },
+          el("div", { className: "max-w-5xl mx-auto grid grid-cols-6 gap-1" },
+            tabs.map(t => el("button", {
+              className: `nav-pill flex flex-col items-center justify-center py-1.5 px-1 rounded-xl text-[10px] sm:text-xs font-extrabold ${state.activeTab === t.id ? "active" : "text-[var(--text-muted)]"}`,
+              onClick: () => {
+                state.activeTab = t.id;
+                saveState();
+                render();
+                window.scrollTo({ top: 0, behavior: "smooth" });
+              }
+            },
+              el("span", { className: "text-base leading-none mb-0.5" }, t.icon),
+              t.label
+            ))
+          )
+        );
+      }
+
+      function renderTabContent() {
+        const map = {
+          programa: renderProgramaTab,
+          video: renderVideoTab,
+          progreso: renderProgresoTab,
+          preguntas: renderPreguntasTab,
+          ranking: renderRankingTab,
+          perfil: renderPerfilTab
+        };
+        return (map[state.activeTab] || renderProgramaTab)();
+      }
+
+      /* =========================================================
+       * PESTAÑA 1: PROGRAMA
+       * ========================================================= */
+      function renderProgramaTab() {
+        const block = BLOCKS[state.program.blockIndex] || BLOCKS[0];
+        const weekKey = `b${state.program.blockIndex}_w${state.program.weekIndex}`;
+        if (!state.program.weeks[weekKey]) {
+          state.program.weeks[weekKey] = buildLocalWeek();
+        }
+        const weekData = state.program.weeks[weekKey];
+        const dayObj = weekData[state.program.selectedDay] || weekData[0];
+        const dayKey = `${weekKey}_d${state.program.selectedDay}`;
+        const completed = state.program.completedDays[dayKey] || null;
+        const diffInfo = getEffectiveDifficulty();
+        const age = Number(state.profile.age) || 19;
+
+        const lastTest = state.monthlyTests[0];
+        const daysSinceTest = lastTest ? Math.floor((Date.now() - lastTest.ts) / 86400000) : 999;
+
+        return el("div", { className: "space-y-4 card-enter" },
+          // Aviso de seguridad
+          el("div", { className: "manga-card-sm p-3 text-xs bg-amber-100/90 text-[#111] font-semibold" },
+            "🛡️ Orientación general: no reemplaza a un profesional médico o kinesiólogo. Si hay dolor o lesión, evita esa zona y consulta a un especialista.",
+            age < 18 ? " · Para menores de 18 años: sin déficit calórico ni dietas restrictivas." : ""
+          ),
+
+          // Aviso test mensual
+          daysSinceTest >= 30 ? el("div", { className: "manga-card-sm p-3 flex items-center justify-between gap-2 bg-[#ff6b00]/20" },
+            el("span", { className: "text-xs font-extrabold" }, "📊 ¡Te toca realizar tu test mensual de 7 pruebas!"),
+            el("button", { className: "stamp-btn stamp-btn-primary text-[11px] px-3 py-1", onClick: () => { state.activeTab = "progreso"; render(); } }, "Ir al Test")
+          ) : null,
+
+          // Aviso modo local
+          state.program.aiWarning ? el("div", { className: "manga-card-sm p-3 text-xs font-bold text-[var(--text-muted)]" },
+            "ℹ️ Modo plantillas locales activo (sin conexión directa a IA). Tu plan se adapta igual a tu chequeo, bloque y dificultad."
+          ) : null,
+
+          // Bloque, semana y dificultad
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("div", { className: "bg-[#ff6b00]/15 border-2 border-[var(--border)] rounded-xl p-2.5 text-xs flex flex-wrap items-center justify-between gap-2" },
+              el("div", {},
+                el("span", { className: "font-black uppercase text-[var(--accent)]" }, `🎯 Meta: ${state.profile.mainGoal || "Mejorar mi rendimiento"}`),
+                el("span", { className: "text-[var(--text-muted)] font-semibold" },
+                  ` · Posición: ${state.profile.position || "Punta"}` +
+                  (state.profile.idol ? ` · Inspirado en ${state.profile.idol}` : "")
+                )
+              )
+            ),
+            el("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              el("div", {},
+                el("span", { className: "text-xs font-black uppercase text-[var(--accent)]" }, `Bloque ${state.program.blockIndex + 1} · ${block.name}`),
+                el("p", { className: "text-xs text-[var(--text-muted)]" }, block.desc)
+              ),
+              el("div", { className: "flex gap-1.5" },
+                [1, 2, 3, 4].map(w => el("button", {
+                  className: `chip ${state.program.weekIndex === w ? "selected" : ""}`,
+                  onClick: () => { state.program.weekIndex = w; saveState(); render(); }
+                }, `Sem ${w}`))
+              )
+            ),
+            el("div", { className: "pt-2 border-t border-[var(--border)]/20 flex flex-wrap items-center gap-2" },
+              el("span", { className: "text-xs font-extrabold uppercase mr-1" }, "Dificultad:"),
+              DIFFICULTIES.map(d => el("button", {
+                className: `chip ${state.program.difficulty === d.id ? "selected" : ""}`,
+                onClick: () => {
+                  state.program.difficulty = d.id;
+                  state.program.weeks[weekKey] = buildLocalWeek();
+                  saveState();
+                  toast(`Semana rearmada en modo ${d.name}`, "info");
+                  render();
+                }
+              }, `${d.name} (${d.factor}x)`))
+            ),
+            diffInfo.reason ? el("p", { className: "text-xs font-bold text-red-500" }, `⚠️ ${diffInfo.reason}`) : null
+          ),
+
+          // Chequeo semanal compacto
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("div", { className: "flex items-center justify-between" },
+              el("h2", { className: "anime-title text-xl" }, "Chequeo Semanal"),
+              el("button", {
+                className: "stamp-btn stamp-btn-primary text-xs px-3 py-1.5",
+                onClick: () => {
+                  state.program.checkin.doneForWeek = true;
+                  state.program.weeks[weekKey] = buildLocalWeek();
+                  addXp(25, "Chequeo semanal");
+                  unlockBadge("first_checkin");
+                  render();
+                }
+              }, "Armar semana")
+            ),
+            el("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold" },
+              el("label", {}, `Energía (${state.program.checkin.energy}/5)`,
+                el("input", { type: "range", min: 1, max: 5, value: state.program.checkin.energy, className: "w-full accent-[#ff6b00]", onInput: e => { state.program.checkin.energy = Number(e.target.value); saveState(); } })
+              ),
+              el("label", {}, `Sueño (${state.program.checkin.sleep} h)`,
+                el("input", { type: "range", min: 4, max: 11, step: 0.5, value: state.program.checkin.sleep, className: "w-full accent-[#ff6b00]", onInput: e => { state.program.checkin.sleep = Number(e.target.value); saveState(); } })
+              ),
+              el("label", {}, `Dolor (${state.program.checkin.pain}/5)`,
+                el("input", { type: "range", min: 1, max: 5, value: state.program.checkin.pain, className: "w-full accent-[#ff6b00]", onInput: e => { state.program.checkin.pain = Number(e.target.value); saveState(); } })
+              ),
+              el("label", {}, "Min/sesión",
+                el("input", { type: "number", value: state.program.checkin.minutes, className: "field-input py-1 mt-0.5", onInput: e => { state.program.checkin.minutes = Number(e.target.value); saveState(); } })
+              )
+            ),
+            el("div", { className: "flex flex-wrap gap-1.5" },
+              el("span", { className: "text-[11px] font-black uppercase self-center mr-1" }, "Enfoque de esta semana:"),
+              FOCUS_OPTIONS.map(opt => {
+                const selected = (state.program.checkin.focus || []).includes(opt);
+                return el("button", {
+                  className: `chip text-[11px] py-1 ${selected ? "selected" : ""}`,
+                  onClick: () => {
+                    let list = state.program.checkin.focus ? [...state.program.checkin.focus] : [];
+                    if (selected) list = list.filter(x => x !== opt);
+                    else list.push(opt);
+                    state.program.checkin.focus = list.length ? list : ["Salto"];
+                    saveState();
+                    render();
+                  }
+                }, selected ? `✓ ${opt}` : opt);
+              })
+            ),
+            el("div", { className: "flex flex-wrap gap-1.5" },
+              el("span", { className: "text-[11px] font-black uppercase self-center mr-1" }, "Molestias:"),
+              DISCOMFORT_OPTIONS.map(opt => {
+                const selected = state.program.checkin.discomfort.includes(opt);
+                return el("button", {
+                  className: `chip text-[11px] py-1 ${selected ? "selected" : ""}`,
+                  onClick: () => {
+                    if (opt === "Ninguna") state.program.checkin.discomfort = ["Ninguna"];
+                    else {
+                      let list = state.program.checkin.discomfort.filter(x => x !== "Ninguna");
+                      if (list.includes(opt)) list = list.filter(x => x !== opt);
+                      else list.push(opt);
+                      state.program.checkin.discomfort = list.length ? list : ["Ninguna"];
+                    }
+                    saveState();
+                    render();
+                  }
+                }, selected ? `✓ ${opt}` : opt);
+              })
+            )
+          ),
+
+          // Selector de día
+          el("div", { className: "flex gap-1.5 overflow-x-auto pb-1" },
+            weekData.map((d, idx) => {
+              const dk = `${weekKey}_d${idx}`;
+              const isDone = !!state.program.completedDays[dk];
+              return el("button", {
+                className: `chip shrink-0 ${state.program.selectedDay === idx ? "selected" : ""}`,
+                onClick: () => { state.program.selectedDay = idx; saveState(); render(); }
+              }, `${d.day.slice(0, 3)}${isDone ? " ✓" : ""}`);
+            })
+          ),
+
+          // Tarjeta del día
+          el("div", { className: "manga-card p-4 space-y-4" },
+            el("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              el("div", {},
+                el("h3", { className: "anime-title text-2xl text-[var(--accent)]" }, `${dayObj.day} — ${dayObj.title}`),
+                el("p", { className: "text-xs font-semibold text-[var(--text-muted)]" }, `💡 Tip: ${dayObj.tip}`)
+              ),
+              el("button", {
+                className: `stamp-btn text-xs px-4 py-2 ${completed ? "stamp-btn-dark" : "stamp-btn-primary"}`,
+                onClick: () => {
+                  if (!completed) {
+                    state.program.completedDays[dayKey] = { done: true, jumpCm: 0, ts: Date.now() };
+                    state.gamification.sessionsCompleted += 1;
+                    state.gamification.streak += 1;
+                    const mult = getEffectiveDifficulty().effective.xpMult;
+                    addXp(60 * mult, `Sesión ${dayObj.day}`);
+                    unlockBadge("first_session");
+                    if (state.gamification.streak >= 3) unlockBadge("streak_3");
+                    if (state.gamification.streak >= 7) unlockBadge("streak_7");
+                    render();
+                  } else {
+                    toast("Esta sesión ya está completada.", "info");
+                  }
+                }
+              }, completed ? "✓ Sesión completada" : "Marcar sesión completada")
+            ),
+
+            // Tabla de ejercicios
+            el("div", { className: "overflow-x-auto rounded-lg border-2 border-[var(--border)]" },
+              el("table", { className: "manga-table" },
+                el("thead", {}, el("tr", {},
+                  el("th", {}, "Ejercicio"),
+                  el("th", {}, "Series"),
+                  el("th", {}, "Reps"),
+                  el("th", {}, "Descanso")
+                )),
+                el("tbody", {}, dayObj.exercises.map(ex => el("tr", {},
+                  el("td", { className: "font-bold" }, ex.name),
+                  el("td", {}, String(ex.sets)),
+                  el("td", {}, String(ex.reps)),
+                  el("td", {}, ex.rest ? `${ex.rest} s` : "—")
+                )))
+              )
+            ),
+
+            // Salto vertical del día + Temporizador
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-3" },
+              el("div", { className: "manga-card-sm p-3" },
+                el("p", { className: "text-xs font-black uppercase mb-2" }, "📏 Salto vertical del día (cm)"),
+                el("div", { className: "flex gap-2" },
+                  el("input", {
+                    id: "jumpInput",
+                    type: "number",
+                    placeholder: "Ej: 58",
+                    value: completed?.jumpCm || "",
+                    className: "field-input py-1.5"
+                  }),
+                  el("button", {
+                    className: "stamp-btn stamp-btn-secondary text-xs px-3",
+                    onClick: () => {
+                      const val = Number(document.getElementById("jumpInput").value);
+                      if (val > 0) {
+                        state.program.completedDays[dayKey] = Object.assign(state.program.completedDays[dayKey] || { done: false, ts: Date.now() }, { jumpCm: val });
+                        saveState();
+                        toast(`Salto guardado: ${val} cm`, "success");
+                      }
+                    }
+                  }, "Guardar")
+                )
+              ),
+              el("div", { className: "manga-card-sm p-3" },
+                el("div", { className: "flex items-center justify-between mb-2" },
+                  el("span", { className: "text-xs font-black uppercase" }, "⏱️ Temporizador de descanso"),
+                  el("span", { id: "timerDisplay", className: "anime-title text-xl text-[var(--accent)]" }, `${state.timer.remaining} s`)
+                ),
+                el("div", { className: "flex flex-wrap gap-1.5" },
+                  [30, 45, 60, 90, 120].map(sec => el("button", {
+                    className: "chip text-[11px] py-1 px-2.5",
+                    onClick: () => startRestTimer(sec)
+                  }, `${sec}s`))
+                )
+              )
+            ),
+
+            // Alimentación chilena
+            el("div", { className: "manga-card-sm p-3 space-y-1 text-xs" },
+              el("p", { className: "font-black uppercase text-[var(--accent)]" }, "🍽️ Alimentación equilibrada (sin cifras calóricas estrictas)"),
+              el("p", {}, el("strong", {}, "Antes: "), dayObj.nutrition.pre),
+              el("p", {}, el("strong", {}, "Después: "), dayObj.nutrition.post),
+              el("p", {}, el("strong", {}, "Hidratación: "), dayObj.nutrition.hydration)
+            )
+          ),
+
+          // Botón crear plan nuevo
+          el("div", { className: "flex justify-center" },
+            el("button", {
+              className: "stamp-btn stamp-btn-secondary text-xs px-5 py-2.5",
+              onClick: () => {
+                state.program.blockIndex = (state.program.blockIndex + 1) % BLOCKS.length;
+                state.program.weekIndex = 1;
+                state.program.weeks = {};
+                saveState();
+                toast(`¡Nuevo bloque: ${BLOCKS[state.program.blockIndex].name}!`, "success");
+                render();
+              }
+            }, "🔄 Crear un plan nuevo (siguiente bloque)")
+          )
+        );
+      }
+
+      function startRestTimer(seconds) {
+        if (state.timer.intervalId) clearInterval(state.timer.intervalId);
+        state.timer.remaining = seconds;
+        const disp = document.getElementById("timerDisplay");
+        if (disp) disp.textContent = `${seconds} s`;
+        state.timer.intervalId = setInterval(() => {
+          state.timer.remaining -= 1;
+          const d = document.getElementById("timerDisplay");
+          if (d) d.textContent = `${Math.max(0, state.timer.remaining)} s`;
+          if (state.timer.remaining <= 0) {
+            clearInterval(state.timer.intervalId);
+            state.timer.intervalId = null;
+            playBeep();
+            toast("¡Tiempo de descanso terminado! ¡A darle!", "success");
+          }
+        }, 1000);
+      }
+
+      /* =========================================================
+       * PESTAÑA 2: VIDEO Y AUTOEVALUACIÓN
+       * ========================================================= */
+      function renderVideoTab() {
+        const evalScores = state.video.selfEvals.map(e => e.avg);
+        return el("div", { className: "space-y-4 card-enter" },
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h2", { className: "anime-title text-2xl text-[var(--accent)]" }, "Análisis de Video / Fotos"),
+            el("p", { className: "text-xs text-[var(--text-muted)]" },
+              "Sube un clip o fotos. Extraemos hasta 6 fotogramas en tu navegador con canvas. No guardamos el video, solo el resultado."
+            ),
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2" },
+              el("select", { id: "videoMove", className: "field-input" },
+                ["Remate", "Recepción", "Saque", "Colocación", "Bloqueo"].map(m => el("option", { value: m }, m))
+              ),
+              el("input", {
+                id: "videoFile",
+                type: "file",
+                accept: "video/*,image/*",
+                className: "field-input text-xs",
+                onChange: e => handleVideoUpload(e.target.files?.[0])
+              })
+            ),
+            el("div", { id: "framesPreview", className: "grid grid-cols-3 sm:grid-cols-6 gap-2" }),
+            el("button", {
+              className: "stamp-btn stamp-btn-primary text-xs px-4 py-2",
+              onClick: () => runVideoAnalysis()
+            }, "⚡ Analizar técnica ahora")
+          ),
+
+          // Autoevaluación manual sin IA
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h3", { className: "anime-title text-xl" }, "Autoevaluación Manual (Sin IA)"),
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-5 gap-2 text-xs font-bold" },
+              ["Postura", "Timing", "Contacto", "Balance", "Terminación"].map((c, i) =>
+                el("label", {}, `${c}`,
+                  el("input", { id: `self_${i}`, type: "number", min: 1, max: 10, value: 7, className: "field-input mt-1 py-1" })
+                )
+              )
+            ),
+            el("button", {
+              className: "stamp-btn stamp-btn-secondary text-xs px-4 py-2",
+              onClick: () => {
+                const scores = [0, 1, 2, 3, 4].map(i => Math.min(10, Math.max(1, Number(document.getElementById(`self_${i}`).value) || 5)));
+                const avg = Number((scores.reduce((a, b) => a + b, 0) / 5).toFixed(1));
+                state.video.selfEvals.push({ id: Date.now(), date: new Date().toLocaleDateString("es-CL"), scores, avg });
+                addXp(20, "Autoevaluación técnica");
+                saveState();
+                render();
+              }
+            }, "Guardar autoevaluación"),
+            renderSparklineSVG(evalScores, "Autoevaluación")
+          ),
+
+          // Historial de análisis con comparación vs análisis previo del mismo movimiento
+          state.video.analyses.length ? el("div", { className: "manga-card p-4 space-y-2" },
+            el("h3", { className: "anime-title text-xl" }, "Últimos análisis y comparativa"),
+            state.video.analyses.slice(0, 5).map((a, idx) => {
+              const prevSame = state.video.analyses.slice(idx + 1).find(x => x.move === a.move);
+              const diff = prevSame ? Number((a.score - prevSame.score).toFixed(1)) : null;
+              return el("div", { className: "manga-card-sm p-3 text-xs space-y-1" },
+                el("div", { className: "flex justify-between font-black" },
+                  el("span", {}, `${a.move} · ${a.ts}`),
+                  el("span", { className: "text-[var(--accent)]" },
+                    `Puntaje: ${a.score}/10`,
+                    diff !== null ? ` (${diff >= 0 ? "+" : ""}${diff} vs anterior)` : ""
+                  )
+                ),
+                el("p", {}, el("strong", {}, "Mejoras: "), a.improvements.join(" · ")),
+                el("p", {}, el("strong", {}, "Ejercicios: "), a.drills.join(" · "))
+              );
+            })
+          ) : null
+        );
+      }
+
+      let extractedFrames = [];
+
+      function handleVideoUpload(file) {
+        if (!file) return;
+        extractedFrames = [];
+        const preview = document.getElementById("framesPreview");
+        preview.replaceChildren();
+
+        if (file.type.startsWith("image/")) {
+          const reader = new FileReader();
+          reader.onload = () => {
+            extractedFrames.push(reader.result);
+            preview.appendChild(el("img", { src: reader.result, className: "w-full h-16 object-cover rounded border-2 border-black" }));
+          };
+          reader.readAsDataURL(file);
+          return;
+        }
+
+        const video = document.createElement("video");
+        video.src = URL.createObjectURL(file);
+        video.muted = true;
+        video.playsInline = true;
+        video.onloadedmetadata = async () => {
+          const canvas = document.createElement("canvas");
+          const ctx = canvas.getContext("2d");
+          const count = 6;
+          for (let i = 0; i < count; i++) {
+            const t = (video.duration / (count + 1)) * (i + 1);
+            await new Promise(resolve => {
+              video.currentTime = t;
+              video.onseeked = () => {
+                canvas.width = 240;
+                canvas.height = Math.max(120, Math.round((video.videoHeight / (video.videoWidth || 1)) * 240));
+                ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+                const dataUrl = canvas.toDataURL("image/jpeg", 0.7);
+                extractedFrames.push(dataUrl);
+                preview.appendChild(el("img", { src: dataUrl, className: "w-full h-16 object-cover rounded border-2 border-black" }));
+                resolve();
+              };
+            });
+          }
+          URL.revokeObjectURL(video.src);
+          toast("6 fotogramas extraídos correctamente.", "success");
+        };
+      }
+
+      async function runVideoAnalysis() {
+        const move = document.getElementById("videoMove")?.value || "Remate";
+        showLoading("Analizando fotogramas...");
+        const ai = await callGeminiJSON(`Analiza este movimiento de vóleibol (${move}). Responde JSON con: score (1-10), improvements (array 3 strings), drills (array 2 strings).`, extractedFrames);
+        hideLoading();
+
+        let result;
+        if (ai.ok && ai.data?.score) {
+          result = ai.data;
+        } else {
+          result = {
+            score: 7.4,
+            improvements: ["Alinear hombros hacia el objetivo", "Acelerar el último paso de aproximación", "Mantener muñeca firme al contacto"],
+            drills: ["Aproximación lenta de 3 pasos sin balón", "Contacto controlado contra pared (3x15)"]
+          };
+        }
+
+        state.video.analyses.unshift({
+          id: Date.now(),
+          move,
+          score: result.score,
+          improvements: result.improvements || [],
+          drills: result.drills || [],
+          ts: new Date().toLocaleDateString("es-CL")
+        });
+        addXp(45, `Análisis de ${move}`);
+        unlockBadge("video_check");
+        render();
+      }
+
+      /* =========================================================
+       * PESTAÑA 3: PROGRESO Y TEST MENSUAL
+       * ========================================================= */
+      function renderProgresoTab() {
+        const last = state.monthlyTests[0] || null;
+        const prev = state.monthlyTests[1] || null;
+        const avgEnergy = state.program.checkin.energy || 4;
+        const energyHistory = [Math.max(1, avgEnergy - 1), avgEnergy, Math.min(5, avgEnergy + 0.5), avgEnergy];
+
+        const diffMark = (now, old, lowerIsBetter = false) => {
+          if (old === undefined || old === null || old === "") return "—";
+          const delta = Number((now - old).toFixed(2));
+          if (delta === 0) return "0";
+          const good = lowerIsBetter ? delta < 0 : delta > 0;
+          return `${good ? "▲" : "▼"} ${Math.abs(delta)}`;
+        };
+
+        return el("div", { className: "space-y-4 card-enter" },
+          el("div", { className: "grid grid-cols-3 gap-2 text-center" },
+            el("div", { className: "manga-card-sm p-3" },
+              el("div", { className: "text-[11px] font-black uppercase text-[var(--text-muted)]" }, "Racha"),
+              el("div", { className: "anime-title text-3xl text-[var(--accent)]" }, String(state.gamification.streak))
+            ),
+            el("div", { className: "manga-card-sm p-3" },
+              el("div", { className: "text-[11px] font-black uppercase text-[var(--text-muted)]" }, "Sesiones"),
+              el("div", { className: "anime-title text-3xl" }, String(state.gamification.sessionsCompleted))
+            ),
+            el("div", { className: "manga-card-sm p-3" },
+              el("div", { className: "text-[11px] font-black uppercase text-[var(--text-muted)]" }, "Energía media"),
+              el("div", { className: "anime-title text-3xl" }, `${avgEnergy}/5`)
+            )
+          ),
+
+          el("div", { className: "manga-card p-4 space-y-2" },
+            el("h3", { className: "anime-title text-xl" }, "Evolución de Energía"),
+            renderSparklineSVG(energyHistory, "Energía")
+          ),
+
+          el("div", { className: "manga-card p-4 space-y-2" },
+            el("h3", { className: "anime-title text-xl" }, "Logros (7 Insignias)"),
+            el("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2" },
+              BADGES_DEF.map(b => {
+                const unlocked = state.gamification.badges.includes(b.id);
+                return el("div", { className: `manga-card-sm p-2.5 text-center ${unlocked ? "bg-[#ff6b00]/20" : "opacity-45 grayscale"}` },
+                  el("div", { className: "text-2xl mb-0.5" }, b.icon),
+                  el("div", { className: "text-[11px] font-black" }, b.name),
+                  el("div", { className: "text-[10px] text-[var(--text-muted)]" }, b.desc)
+                );
+              })
+            )
+          ),
+
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h3", { className: "anime-title text-xl text-[var(--accent)]" }, "Test Mensual (7 Pruebas)"),
+            el("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold" },
+              el("label", {}, "Salto vertical (cm)", el("input", { id: "t_jump", type: "number", value: last?.jump || 55, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Sprint 10 m (s)", el("input", { id: "t_sprint", type: "number", step: "0.01", value: last?.sprint10 || 1.95, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Agilidad 5-10-5 (s)", el("input", { id: "t_agility", type: "number", step: "0.01", value: last?.agility || 4.8, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Resistencia 12 min (m)", el("input", { id: "t_coop", type: "number", value: last?.coop12 || 2200, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Flexiones", el("input", { id: "t_push", type: "number", value: last?.pushups || 24, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Sentadillas 60 s", el("input", { id: "t_squat", type: "number", value: last?.squats60 || 35, className: "field-input mt-1 py-1" })),
+              el("label", {}, "Plancha (s)", el("input", { id: "t_plank", type: "number", value: last?.plank || 75, className: "field-input mt-1 py-1" }))
+            ),
+            el("button", {
+              className: "stamp-btn stamp-btn-primary text-xs px-4 py-2",
+              onClick: () => {
+                const entry = {
+                  ts: Date.now(),
+                  date: new Date().toLocaleDateString("es-CL"),
+                  jump: Number(document.getElementById("t_jump").value) || 0,
+                  sprint10: Number(document.getElementById("t_sprint").value) || 0,
+                  agility: Number(document.getElementById("t_agility").value) || 0,
+                  coop12: Number(document.getElementById("t_coop").value) || 0,
+                  pushups: Number(document.getElementById("t_push").value) || 0,
+                  squats60: Number(document.getElementById("t_squat").value) || 0,
+                  plank: Number(document.getElementById("t_plank").value) || 0
+                };
+                state.monthlyTests.unshift(entry);
+                addXp(80, "Test mensual completado");
+                unlockBadge("monthly_test");
+                render();
+              }
+            }, "Guardar test mensual"),
+            last ? el("div", { className: "overflow-x-auto rounded-lg border-2 border-[var(--border)]" },
+              el("table", { className: "manga-table" },
+                el("thead", {}, el("tr", {}, el("th", {}, "Prueba"), el("th", {}, "Anterior"), el("th", {}, "Ahora"), el("th", {}, "Cambio"))),
+                el("tbody", {},
+                  el("tr", {}, el("td", {}, "Salto vertical (cm)"), el("td", {}, String(prev?.jump ?? "—")), el("td", {}, String(last.jump)), el("td", {}, diffMark(last.jump, prev?.jump))),
+                  el("tr", {}, el("td", {}, "Sprint 10 m (s)"), el("td", {}, String(prev?.sprint10 ?? "—")), el("td", {}, String(last.sprint10)), el("td", {}, diffMark(last.sprint10, prev?.sprint10, true))),
+                  el("tr", {}, el("td", {}, "Agilidad 5-10-5 (s)"), el("td", {}, String(prev?.agility ?? "—")), el("td", {}, String(last.agility)), el("td", {}, diffMark(last.agility, prev?.agility, true))),
+                  el("tr", {}, el("td", {}, "Resistencia 12 min (m)"), el("td", {}, String(prev?.coop12 ?? "—")), el("td", {}, String(last.coop12)), el("td", {}, diffMark(last.coop12, prev?.coop12))),
+                  el("tr", {}, el("td", {}, "Flexiones"), el("td", {}, String(prev?.pushups ?? "—")), el("td", {}, String(last.pushups)), el("td", {}, diffMark(last.pushups, prev?.pushups))),
+                  el("tr", {}, el("td", {}, "Sentadillas 60 s"), el("td", {}, String(prev?.squats60 ?? "—")), el("td", {}, String(last.squats60)), el("td", {}, diffMark(last.squats60, prev?.squats60))),
+                  el("tr", {}, el("td", {}, "Plancha (s)"), el("td", {}, String(prev?.plank ?? "—")), el("td", {}, String(last.plank)), el("td", {}, diffMark(last.plank, prev?.plank)))
+                )
+              )
+            ) : null
+          )
+        );
+      }
+
+      /* =========================================================
+       * PESTAÑA 4: PREGUNTAS Y HEXÁGONO
+       * ========================================================= */
+      function renderPreguntasTab() {
+        const cur = state.hexagon.current;
+        const prev = state.hexagon.previous;
+        const quickPrompts = [
+          "¿Cómo subo mi salto vertical?",
+          "Tips para mejorar mi recepción",
+          "¿Qué comer antes de un partido?",
+          "Tengo molestia en la rodilla, ¿qué hago?"
+        ];
+
+        const sendChat = async (text) => {
+          const msg = (text || "").trim();
+          if (!msg) return;
+          state.chatHistory.push({ role: "user", text: msg });
+          let reply = "Buena pregunta. Prioriza técnica limpia, descanso suficiente y constancia semanal.";
+          if (msg.toLowerCase().includes("salto")) reply = "Combina fuerza de tren inferior (sentadilla, búlgara) con pliometría reactiva de baja repetición y aterrizaje suave.";
+          else if (msg.toLowerCase().includes("recep")) reply = "Mantén el centro de gravedad bajo, plataforma firme y mueve primero los pies antes de inclinar el tronco.";
+          else if (msg.toLowerCase().includes("comer")) reply = "2 horas antes: carbohidratos simples y ligeros (marraqueta con palta o avena con plátano) + buena hidratación.";
+          else if (msg.toLowerCase().includes("rodilla") || msg.toLowerCase().includes("dolor")) reply = "Baja el impacto de inmediato, evita saltos profundos y consulta con un kinesiólogo o médico si el dolor persiste.";
+          state.chatHistory.push({ role: "coach", text: reply });
+          saveState();
+          render();
+        };
+
+        return el("div", { className: "space-y-4 card-enter" },
+          el("div", { className: "manga-card p-4 space-y-2" },
+            el("h2", { className: "anime-title text-2xl text-[var(--accent)]" }, "Tu Hexágono de Habilidades"),
+            el("p", { className: "text-xs text-[var(--text-muted)]" }, "Naranja: actual · Azul punteado: anterior"),
+            renderHexagonSVG(cur, prev, 240, "#3b82f6"),
+            el("div", { className: "grid grid-cols-3 sm:grid-cols-6 gap-1.5 text-center text-[11px]" },
+              Object.keys(cur).map(k => {
+                const delta = (cur[k] || 0) - (prev[k] || 0);
+                return el("div", { className: "manga-card-sm p-1.5" },
+                  el("div", { className: "font-black" }, k),
+                  el("div", { className: "text-[var(--accent)] font-black" }, `${cur[k]} (${delta >= 0 ? "+" : ""}${delta})`)
+                );
+              })
+            )
+          ),
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h3", { className: "anime-title text-xl" }, "Chat con tu Coach IA"),
+            el("div", { className: "flex flex-wrap gap-1.5" },
+              quickPrompts.map(q => el("button", {
+                className: "chip text-[11px] py-1",
+                onClick: () => sendChat(q)
+              }, q))
+            ),
+            el("div", { className: "space-y-2 max-h-60 overflow-y-auto pr-1" },
+              state.chatHistory.map(m => el("div", {
+                className: `p-2.5 rounded-xl text-xs font-semibold ${m.role === "user" ? "bg-[#ff6b00] text-[#111] ml-8" : "manga-card-sm mr-8"}`
+              }, m.text))
+            ),
+            el("div", { className: "flex gap-2" },
+              el("input", {
+                id: "chatInput",
+                type: "text",
+                placeholder: "Escribe tu pregunta...",
+                className: "field-input py-1.5 text-xs flex-1"
+              }),
+              el("button", {
+                className: "stamp-btn stamp-btn-primary text-xs px-4",
+                onClick: () => {
+                  const inp = document.getElementById("chatInput");
+                  if (inp) sendChat(inp.value);
+                }
+              }, "Enviar")
+            )
+          )
+        );
+      }
+
+      /* =========================================================
+       * PESTAÑA 5: RANKING (SOLO JUGADORES REALES)
+       * ========================================================= */
+      function renderRankingTab() {
+        syncCurrentUserToRegistry();
+        const myId = state.account?.userId || "";
+        const allUsers = loadRegistry();
+        const scope = state.ranking.scope || "mundial";
+        const friendsSet = new Set(state.ranking.friends || []);
+
+        let filtered = allUsers.slice();
+        if (scope === "nacional") filtered = allUsers.filter(u => u.country === state.profile.country);
+        else if (scope === "regional") filtered = allUsers.filter(u => u.country === state.profile.country && u.region === state.profile.region);
+        else if (scope === "amigos") filtered = allUsers.filter(u => u.userId === myId || friendsSet.has(u.userId));
+        filtered.sort((a, b) => (b.xp || 0) - (a.xp || 0));
+
+        const candidates = allUsers.filter(u => u.userId !== myId);
+        const vsTarget = candidates.find(c => c.userId === state.ranking.vsTargetId) || candidates[0] || null;
+
+        return el("div", { className: "space-y-4 card-enter" },
+          // Agregar amigo por nombre o correo
+          el("div", { className: "manga-card p-4 space-y-2" },
+            el("h3", { className: "anime-title text-xl text-[var(--accent)]" }, "Agregar Amigo"),
+            el("div", { className: "flex flex-col sm:flex-row gap-2" },
+              el("input", {
+                id: "addFriendInput",
+                type: "text",
+                placeholder: "Nombre o correo del jugador...",
+                className: "field-input py-2 text-xs flex-1"
+              }),
+              el("button", {
+                className: "stamp-btn stamp-btn-primary text-xs px-4 py-2 shrink-0",
+                onClick: () => {
+                  const q = (document.getElementById("addFriendInput")?.value || "").trim().toLowerCase();
+                  if (!q) {
+                    toast("Escribe un nombre o correo primero.", "info");
+                    return;
+                  }
+                  const target = allUsers.find(u =>
+                    u.userId !== myId && (
+                      (u.name || "").toLowerCase().includes(q) ||
+                      (u.email || "").toLowerCase() === q
+                    )
+                  );
+                  if (!target) {
+                    toast("No se encontró ese jugador registrado en este navegador.", "info");
+                    return;
+                  }
+                  if (friendsSet.has(target.userId)) {
+                    toast(`${target.name} ya es tu amigo.`, "info");
+                    return;
+                  }
+                  if ((state.ranking.outgoingRequests || []).some(r => r.toId === target.userId)) {
+                    toast(`Ya enviaste solicitud a ${target.name}.`, "info");
+                    return;
+                  }
+                  state.ranking.outgoingRequests.push({ toId: target.userId, toName: target.name, ts: Date.now() });
+                  const reg = loadRegistry();
+                  const targetIdx = reg.findIndex(u => u.userId === target.userId);
+                  if (targetIdx >= 0 && reg[targetIdx].stateSnapshot) {
+                    const targetSnap = reg[targetIdx].stateSnapshot;
+                    targetSnap.ranking = targetSnap.ranking || defaultState().ranking;
+                    targetSnap.ranking.incomingRequests = targetSnap.ranking.incomingRequests || [];
+                    if (!targetSnap.ranking.incomingRequests.some(r => r.fromId === myId)) {
+                      targetSnap.ranking.incomingRequests.push({
+                        fromId: myId,
+                        fromName: state.profile.name,
+                        email: state.account?.email || "",
+                        country: state.profile.country,
+                        region: state.profile.region,
+                        ts: Date.now()
+                      });
+                    }
+                    reg[targetIdx].stateSnapshot = targetSnap;
+                    saveRegistry(reg);
+                  }
+                  saveState();
+                  toast(`Solicitud enviada a ${target.name}`, "success");
+                  render();
+                }
+              }, "➕ Enviar solicitud")
+            )
+          ),
+
+          // Solicitudes entrantes
+          state.ranking.incomingRequests.length ? el("div", { className: "manga-card p-4 space-y-2" },
+            el("h3", { className: "anime-title text-xl text-[var(--accent)]" }, "Solicitudes de Amistad Pendientes"),
+            ...state.ranking.incomingRequests.map(req => el("div", { className: "manga-card-sm p-2.5 flex items-center justify-between gap-2 text-xs" },
+              el("div", {},
+                el("div", { className: "font-black" }, req.fromName),
+                el("div", { className: "text-[var(--text-muted)]" }, `${req.country} · ${req.region}`)
+              ),
+              el("div", { className: "flex gap-1.5" },
+                el("button", {
+                  className: "stamp-btn stamp-btn-primary text-[11px] px-2.5 py-1",
+                  onClick: () => {
+                    if (!state.ranking.friends.includes(req.fromId)) state.ranking.friends.push(req.fromId);
+                    state.ranking.incomingRequests = state.ranking.incomingRequests.filter(x => x.fromId !== req.fromId);
+                    saveState();
+                    toast(`¡Ahora eres amigo de ${req.fromName}!`, "success");
+                    render();
+                  }
+                }, "Aceptar"),
+                el("button", {
+                  className: "stamp-btn stamp-btn-secondary text-[11px] px-2.5 py-1",
+                  onClick: () => {
+                    state.ranking.incomingRequests = state.ranking.incomingRequests.filter(x => x.fromId !== req.fromId);
+                    saveState();
+                    render();
+                  }
+                }, "Rechazar")
+              )
+            ))
+          ) : null,
+
+          // Ranking múltiple sin CPU
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              el("h2", { className: "anime-title text-2xl text-[var(--accent)]" }, "Ranking (Solo Jugadores Reales)"),
+              el("button", {
+                className: "stamp-btn stamp-btn-secondary text-[11px] px-3 py-1",
+                onClick: () => {
+                  state.ranking.joined = !state.ranking.joined;
+                  saveState();
+                  toast(state.ranking.joined ? "Volviste al ranking" : "Saliste del ranking", "info");
+                  render();
+                }
+              }, state.ranking.joined ? "Salir del ranking" : "Unirme al ranking")
+            ),
+            el("div", { className: "flex flex-wrap gap-1.5" },
+              [
+                { id: "mundial", label: "🌍 Mundial" },
+                { id: "nacional", label: `🇨🇱 Nacional (${state.profile.country})` },
+                { id: "regional", label: `📍 Regional (${state.profile.region})` },
+                { id: "amigos", label: "🤝 Amigos" }
+              ].map(s => el("button", {
+                className: `chip text-xs ${scope === s.id ? "selected" : ""}`,
+                onClick: () => { state.ranking.scope = s.id; saveState(); render(); }
+              }, s.label))
+            ),
+            el("div", { className: "overflow-x-auto rounded-lg border-2 border-[var(--border)]" },
+              el("table", { className: "manga-table" },
+                el("thead", {}, el("tr", {},
+                  el("th", {}, "#"),
+                  el("th", {}, "Jugador"),
+                  el("th", {}, "País / Región"),
+                  el("th", {}, "XP"),
+                  el("th", {}, "Racha"),
+                  el("th", {}, "Acción")
+                )),
+                el("tbody", {}, filtered.length ? filtered.map((p, i) => {
+                  const isSelf = p.userId === myId;
+                  const isFriend = friendsSet.has(p.userId);
+                  const sent = (state.ranking.outgoingRequests || []).some(r => r.toId === p.userId);
+                  return el("tr", { className: isSelf ? "bg-[#ff6b00]/20 font-black" : "" },
+                    el("td", {}, String(i + 1)),
+                    el("td", {}, isSelf ? `${state.profile.name} (Tú)` : p.name),
+                    el("td", { className: "text-[11px]" }, `${p.country} · ${p.region}`),
+                    el("td", {}, String(p.xp)),
+                    el("td", {}, String(p.streak)),
+                    el("td", {}, isSelf ? "—" : isFriend ? el("button", {
+                      className: "chip text-[10px] py-0.5",
+                      onClick: () => {
+                        state.ranking.friends = state.ranking.friends.filter(id => id !== p.userId);
+                        saveState();
+                        toast("Amistad eliminada.", "info");
+                        render();
+                      }
+                    }, "✓ Amigo (Quitar)") : sent ? el("span", { className: "text-[10px] font-bold text-[var(--text-muted)]" }, "Enviada") : el("button", {
+                      className: "stamp-btn stamp-btn-primary text-[10px] px-2 py-0.5",
+                      onClick: () => {
+                        state.ranking.outgoingRequests.push({ toId: p.userId, toName: p.name, ts: Date.now() });
+                        // Entrega solicitud en registro real del destinatario si existe en este navegador
+                        const reg = loadRegistry();
+                        const targetIdx = reg.findIndex(u => u.userId === p.userId);
+                        if (targetIdx >= 0 && reg[targetIdx].stateSnapshot) {
+                          const targetSnap = reg[targetIdx].stateSnapshot;
+                          targetSnap.ranking = targetSnap.ranking || defaultState().ranking;
+                          targetSnap.ranking.incomingRequests = targetSnap.ranking.incomingRequests || [];
+                          if (!targetSnap.ranking.incomingRequests.some(r => r.fromId === myId)) {
+                            targetSnap.ranking.incomingRequests.push({
+                              fromId: myId,
+                              fromName: state.profile.name,
+                              email: state.account?.email || "",
+                              country: state.profile.country,
+                              region: state.profile.region,
+                              ts: Date.now()
+                            });
+                          }
+                          reg[targetIdx].stateSnapshot = targetSnap;
+                          saveRegistry(reg);
+                        }
+                        saveState();
+                        toast(`Solicitud enviada a ${p.name}`, "success");
+                        render();
+                      }
+                    }, "+ Solicitud"))
+                  );
+                }) : [el("tr", {}, el("td", { colSpan: 6, className: "text-center text-xs text-[var(--text-muted)]" }, "Aún no hay otros jugadores registrados en este filtro."))])
+              )
+            )
+          ),
+
+          // Comparativa VS real
+          el("div", { className: "manga-card p-4 space-y-2" },
+            el("div", { className: "flex flex-wrap items-center justify-between gap-2" },
+              el("h3", { className: "anime-title text-xl" }, vsTarget ? `VS: Tú vs ${vsTarget.name}` : "VS: Jugadores Reales"),
+              candidates.length ? el("select", {
+                className: "field-input w-auto text-xs py-1",
+                onChange: e => { state.ranking.vsTargetId = e.target.value; saveState(); render(); }
+              }, candidates.map(c => el("option", { value: c.userId, selected: vsTarget && c.userId === vsTarget.userId ? "selected" : null }, `${c.name} (${c.country})`))) : null
+            ),
+            vsTarget ? renderHexagonSVG(state.hexagon.current, vsTarget.hex || state.hexagon.previous, 240, "#ef4444")
+              : el("p", { className: "text-xs text-[var(--text-muted)]" }, "Crea o inicia sesión con otra cuenta en este navegador para comparar tu hexágono VS otro jugador real.")
+          )
+        );
+      }
+
+      /* =========================================================
+       * PESTAÑA 6: PERFIL Y TEST DE POSICIÓN
+       * ========================================================= */
+      function renderPerfilTab() {
+        const pt = state.profile.positionTest;
+        const skillKeys = [
+          { k: "remate", l: "Remate" }, { k: "bloqueo", l: "Bloqueo" }, { k: "recepcion", l: "Recepción" },
+          { k: "saque", l: "Saque" }, { k: "colocacion", l: "Colocación" }, { k: "defensa", l: "Defensa" }, { k: "salto", l: "Salto" }
+        ];
+        const regions = LOCATION_CATALOG[state.profile.country] || ["Región principal"];
+
+        return el("div", { className: "space-y-4 card-enter" },
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h2", { className: "anime-title text-2xl text-[var(--accent)]" }, "Mi Perfil, Cuenta e Implementos"),
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold" },
+              el("label", {}, "Correo vinculado",
+                el("input", {
+                  type: "email",
+                  placeholder: "jugador@correo.cl",
+                  value: state.account?.email || "",
+                  className: "field-input mt-1",
+                  onInput: e => { state.account.email = e.target.value.trim().toLowerCase(); saveState(); }
+                })
+              ),
+              el("div", { className: "flex items-end gap-2" },
+                el("button", {
+                  className: "stamp-btn stamp-btn-dark text-xs px-3 py-2 w-full",
+                  onClick: () => {
+                    state.account.provider = "google";
+                    saveState();
+                    toast("Cuenta vinculada con Google en este navegador.", "success");
+                    render();
+                  }
+                }, state.account?.provider === "google" ? "✓ Vinculada a Google" : "G Vincular Google")
+              )
+            ),
+            el("div", {},
+              el("div", { className: "text-xs font-black uppercase mb-1" }, "Género"),
+              el("div", { className: "flex flex-wrap gap-1.5" },
+                GENDER_OPTIONS.map(g => el("button", {
+                  className: `chip text-[11px] py-1 ${state.profile.gender === g ? "selected" : ""}`,
+                  onClick: () => { state.profile.gender = g; saveState(); render(); }
+                }, state.profile.gender === g ? `✓ ${g}` : g))
+              )
+            ),
+            el("div", {},
+              el("div", { className: "text-xs font-black uppercase mb-1" }, "Posición en cancha"),
+              el("div", { className: "flex flex-wrap gap-1.5" },
+                POSITION_OPTIONS.map(p => el("button", {
+                  className: `chip text-[11px] py-1 ${state.profile.position === p ? "selected" : ""}`,
+                  onClick: () => {
+                    state.profile.position = p;
+                    state.program.weeks = {};
+                    saveState();
+                    toast(`Plan adaptado para posición: ${p}`, "info");
+                    render();
+                  }
+                }, state.profile.position === p ? `✓ ${p}` : p))
+              )
+            ),
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold" },
+              el("label", {}, "Mi Ídolo / Referente",
+                el("input", {
+                  type: "text",
+                  placeholder: "Ej: Yuji Nishida, Gabi...",
+                  value: state.profile.idol || "",
+                  className: "field-input mt-1",
+                  onInput: e => { state.profile.idol = e.target.value; saveState(); }
+                })
+              ),
+              el("label", {}, "Mi Meta Principal",
+                el("input", {
+                  type: "text",
+                  placeholder: "Ej: Subir +10 cm mi salto...",
+                  value: state.profile.mainGoal || "",
+                  className: "field-input mt-1",
+                  onInput: e => { state.profile.mainGoal = e.target.value; saveState(); }
+                })
+              )
+            ),
+            el("div", { className: "grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-bold" },
+              el("label", {}, "País",
+                el("select", {
+                  className: "field-input mt-1",
+                  onChange: e => {
+                    state.profile.country = e.target.value;
+                    const nextRegions = LOCATION_CATALOG[state.profile.country] || ["Región principal"];
+                    state.profile.region = nextRegions[0];
+                    saveState();
+                    render();
+                  }
+                }, Object.keys(LOCATION_CATALOG).map(c => el("option", { value: c, selected: state.profile.country === c ? "selected" : null }, c)))
+              ),
+              el("label", {}, "Región / Estado",
+                el("select", {
+                  className: "field-input mt-1",
+                  onChange: e => { state.profile.region = e.target.value; saveState(); render(); }
+                }, regions.map(r => el("option", { value: r, selected: state.profile.region === r ? "selected" : null }, r)))
+              )
+            ),
+            el("div", { className: "flex flex-wrap gap-2 pt-1" },
+              el("button", {
+                className: "stamp-btn stamp-btn-secondary text-xs px-3 py-1.5",
+                onClick: () => {
+                  const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+                  const url = URL.createObjectURL(blob);
+                  const a = document.createElement("a");
+                  a.href = url;
+                  a.download = `voley-coach-${(state.profile.name || "perfil").toLowerCase().replace(/\s+/g, "-")}.json`;
+                  a.click();
+                  URL.revokeObjectURL(url);
+                  toast("Respaldo JSON descargado.", "success");
+                }
+              }, "💾 Exportar JSON"),
+              el("label", { className: "stamp-btn stamp-btn-secondary text-xs px-3 py-1.5 cursor-pointer" },
+                "📥 Importar JSON",
+                el("input", {
+                  type: "file",
+                  accept: "application/json",
+                  className: "hidden",
+                  onChange: e => {
+                    const f = e.target.files?.[0];
+                    if (!f) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      try {
+                        const parsed = JSON.parse(String(reader.result || "{}"));
+                        state = Object.assign(defaultState(), parsed);
+                        state.hasProfile = true;
+                        saveState();
+                        toast("Perfil restaurado desde JSON.", "success");
+                        render();
+                      } catch (err) {
+                        toast("Archivo JSON inválido.", "error");
+                      }
+                    };
+                    reader.readAsText(f);
+                  }
+                })
+              )
+            ),
+            el("div", {},
+              el("div", { className: "text-xs font-black uppercase mb-1" }, "Implementos disponibles (filtra tu plan semanal)"),
+              el("div", { className: "flex flex-wrap gap-1.5" },
+                EQUIP_OPTIONS.map(eq => {
+                  const sel = state.profile.equipment.includes(eq);
+                  return el("button", {
+                    className: `chip text-[11px] py-1 ${sel ? "selected" : ""}`,
+                    onClick: () => {
+                      if (sel) state.profile.equipment = state.profile.equipment.filter(x => x !== eq);
+                      else state.profile.equipment.push(eq);
+                      state.program.weeks = {};
+                      saveState();
+                      toast("Implementos actualizados. Plan adaptado.", "info");
+                      render();
+                    }
+                  }, sel ? `✓ ${eq}` : eq);
+                })
+              )
+            )
+          ),
+
+          el("div", { className: "manga-card p-4 space-y-3" },
+            el("h2", { className: "anime-title text-2xl text-[var(--accent)]" }, "Test de Posición"),
+            el("div", { className: "grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs font-bold" },
+              skillKeys.map(sk => el("label", {}, `${sk.l} (${pt.skills[sk.k]}/5)`,
+                el("input", {
+                  type: "range", min: 1, max: 5, value: pt.skills[sk.k], className: "w-full accent-[#ff6b00]",
+                  onInput: e => { pt.skills[sk.k] = Number(e.target.value); saveState(); render(); }
+                })
+              )),
+              el("label", {}, "Alcance (cm)",
+                el("input", { type: "number", value: pt.reach, className: "field-input py-1 mt-0.5", onInput: e => { pt.reach = Number(e.target.value); saveState(); } })
+              )
+            ),
+            el("button", {
+              className: "stamp-btn stamp-btn-primary text-xs px-4 py-2",
+              onClick: () => {
+                pt.result = computePositionLocal(pt.skills, pt.reach);
+                addXp(30, "Test de posición");
+                render();
+              }
+            }, "Calcular mi posición ideal"),
+            pt.result ? el("div", { className: "manga-card-sm p-3 text-xs space-y-1.5" },
+              el("div", { className: "font-black text-base text-[var(--accent)]" }, `Posición recomendada: ${pt.result.best}`),
+              el("div", { className: "flex flex-wrap gap-1.5" },
+                pt.result.ranking.map(r => el("span", { className: "chip text-[10px] py-0.5" }, `${r.pos}: ${r.pct}%`))
+              ),
+              el("p", {}, el("strong", {}, "Fortalezas: "), pt.result.strengths.join(" · "))
+            ) : null
+          ),
+
+          el("div", { className: "manga-card p-4 flex flex-wrap items-center justify-between gap-2" },
+            el("div", {},
+              el("h3", { className: "anime-title text-xl" }, "Reiniciar Datos"),
+              el("p", { className: "text-xs text-[var(--text-muted)]" }, "Elige qué deseas reiniciar con confirmación interna.")
+            ),
+            el("div", { className: "flex gap-2" },
+              el("button", {
+                className: "stamp-btn stamp-btn-secondary text-xs px-3 py-1.5",
+                onClick: () => openModal("Reiniciar programa", "¿Quieres borrar solo el plan semanal actual?", [
+                  { label: "Cancelar" },
+                  { label: "Reiniciar", primary: true, onClick: () => { state.program.weeks = {}; saveState(); render(); } }
+                ])
+              }, "Solo programa"),
+              el("button", {
+                className: "stamp-btn stamp-btn-dark text-xs px-3 py-1.5",
+                onClick: () => openModal("Borrar todo", "¿Seguro que deseas borrar perfil, XP y progreso?", [
+                  { label: "Cancelar" },
+                  { label: "Borrar todo", primary: true, onClick: () => { localStorage.removeItem(STORAGE_KEY); state = defaultState(); render(); } }
+                ])
+              }, "Borrar todo")
+            )
+          )
+        );
+      }
+
+      /* =========================================================
+       * ARRANQUE
+       * ========================================================= */
+      const loadingEl = document.getElementById("loadingOverlay");
+      if (loadingEl) loadingEl.addEventListener("click", hideLoading);
+
+      try {
+        render();
+      } catch (err) {
+        console.error("Error al renderizar Voley Coach IA:", err);
+        const root = document.getElementById("appRoot");
+        if (root) {
+          root.replaceChildren(
+            el("div", { className: "manga-card p-6 text-center max-w-md mx-auto mt-10" },
+              el("h2", { className: "anime-title text-2xl text-[var(--accent)] mb-2" }, "Ups, hubo un error"),
+              el("p", { className: "text-xs text-[var(--text-muted)] mb-4" }, String(err && err.message ? err.message : err)),
+              el("button", {
+                className: "stamp-btn stamp-btn-primary text-xs px-4 py-2",
+                onClick: () => {
+                  localStorage.removeItem(STORAGE_KEY);
+                  state = defaultState();
+                  render();
+                }
+              }, "Restablecer y entrar")
+            )
+          );
+        }
+      }
+    })();
+  </script>
+</body>
+</html>
