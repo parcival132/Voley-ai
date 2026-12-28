@@ -965,19 +965,44 @@
     };
     const MOTION_RULES = [[/puente/, 'bridge'], [/nordic/, 'nordic'], [/peso muerto/, 'hinge'], [/zancada|bulgara/, 'lunge'], [/pogo/, 'pogo'], [/sentadilla.*salto/, 'jump'], [/sentadilla/, 'squat'], [/bloqueo|manos en la red/, 'block'], [/remate|ataque|atacar/, 'spike'], [/saque|sacar|flotante|lanzamiento/, 'serve'], [/antebrazo|recep|recibir|defensa|extension/, 'dig'], [/dedos|autopase|pase en/, 'set'], [/desplaz|posicion|reaccion|pasos/, 'shuffle'], [/salto|aproximacion|caida/, 'jump']];
 
+    const hop = (p, up, forward = 0) => move(p, forward, -up);
+    const TOE = P('100,66 92,88 104,108 100,116 104,148 100,178 98,148 92,178');
+    const ONE = P('106,82 96,108 82,122 96,126 118,154 102,184 72,152 46,140');
+    const ONE_AIR = P('100,52 106,30 112,10 100,100 102,142 100,180 82,128 60,118');
+    const CUSTOM = {
+      'pogos suaves': { dur: 0.22, poses: [STAND, hop(TOE, 8), STAND, hop(TOE, 8)], labels: ['Rebota', 'Punta de pies', 'Rebota', 'Piernas firmes'] },
+      'sentadilla con salto suave': { dur: 0.6, poses: [STAND, arm(SQUAT, 138,108, 166,106), hop(arm(STAND, 122,82, 148,80), 24), arm(SQUAT, 138,108, 166,106)], labels: ['De pie', 'Baja', 'Salto bajo', 'Cae suave'] },
+      'aproximacion de 3 pasos': { dur: 0.65, marks: [34, 62, 128, 146], poses: [
+        P('42,72 46,96 50,118 40,120 44,152 40,184 34,152 26,184'),
+        P('64,76 52,98 44,118 58,122 76,150 78,184 46,154 28,180'),
+        P('104,92 80,86 60,72 88,132 118,152 138,184 64,158 46,178'),
+        P('128,98 108,100 88,108 112,136 144,154 148,184 130,160 128,184'),
+        move(AIR, 46, 0)], labels: ['Parte atrás', '1. Paso corto', '2. Paso largo y brazos atrás', '3. Junta el pie y baja', 'Salta y lleva arriba'] },
+      'salto con contramovimiento maximo': { dur: 0.7, poses: [arm(STAND, 104,44, 108,22), P('122,108 98,100 74,88 86,142 126,154 102,184 120,156 94,184'), hop(AIR, 14), SQUAT], labels: ['Brazos arriba', 'Baja rápido, brazos atrás', 'Explota lo más alto', 'Amortigua'] },
+      'saltos a una pierna': { dur: 0.6, poses: [P('100,70 104,95 108,118 100,120 102,152 100,184 78,148 52,142'), ONE, ONE_AIR, ONE], labels: ['Equilibrio en un pie', 'Flecta una pierna', 'Salta con una', 'Cae en la misma'] },
+      'caida desde cajon bajo y rebote': { dur: 0.6, box: true, poses: [move(STAND, -55, -40), P('84,44 74,66 68,88 80,94 108,112 122,140 74,126 62,150'), move(SQUAT, 20, 0), hop(AIR, 0, 25), move(SQUAT, 25, 0)], labels: ['Sobre el cajón', 'Déjate caer', 'Toca y no te hundas', 'Rebota enseguida', 'Cae suave'] },
+      'aproximacion maxima midiendo alcance': { dur: 0.55, reach: true, poses: [move(STAND, -55, 0), P('70,84 48,90 30,82 56,128 88,150 108,184 34,156 16,178'), LOAD, arm(AIR, 112,28, 128,8), SQUAT], labels: ['Toma distancia', 'Paso largo', 'Carga', 'Toca lo más alto', 'Anota la marca'] }
+    };
+
     function ExerciseDemo({ name, focus }) {
       const find = (t) => MOTION_RULES.find(([re]) => re.test(normalizeText(t)))?.[1];
       const key = find(name) || find(focus || '');
-      if (!key) return null;
-      const poses = [...MOTIONS[key], MOTIONS[key][0]];
-      const dur = `${(poses.length - 1) * 0.7}s`;
+      const own = CUSTOM[normalizeText(name)];
+      if (!key && !own) return null;
+      const base = own ? own.poses : MOTIONS[key];
+      const poses = [...base, base[0]];
+      const dur = `${base.length * (own?.dur || 0.7)}s`;
       const values = (fn) => poses.map(fn).join(';');
       const line = (ids, color) => <polyline fill="none" stroke={color} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" points={ids.map((i) => poses[0][i]).join(' ')}><animate attributeName="points" dur={dur} repeatCount="indefinite" values={values((p) => ids.map((i) => p[i]).join(' '))} /></polyline>;
       const head = (p, axis) => { const [n, h] = [p[0], p[3]]; const d = Math.hypot(n[0] - h[0], n[1] - h[1]) || 1; return n[axis] + ((n[axis] - h[axis]) / d) * 17; };
-      const ball = BALLS[key] && [...BALLS[key], BALLS[key][0]];
+      const ball = !own && BALLS[key] && [...BALLS[key], BALLS[key][0]];
       return (
         <svg viewBox="0 -10 200 200" role="img" aria-label={`Animación: ${name}`} className="w-full max-w-[220px] mx-auto">
           <path d="M5 188H195" stroke="#475569" strokeWidth="3" />
+          {own?.marks?.map((x) => <ellipse key={x} cx={x} cy="190" rx="8" ry="3" fill="#fb923c" />)}
+          {own?.box && <rect x="22" y="146" width="44" height="42" rx="3" fill="#334155" />}
+          {own?.reach && <path d="M150 0V188M138 6H162" stroke="#fde047" strokeWidth="3" strokeDasharray="6 5" />}
+          {own?.labels.map((t, k) => <text key={t + k} x="100" y="0" textAnchor="middle" fill="#e2e8f0" fontSize="11" fontWeight="700" opacity="0">{t}<animate attributeName="opacity" calcMode="discrete" dur={dur} repeatCount="indefinite" values={own.labels.map((_, j) => (j === k ? 1 : 0)).join(';')} /></text>)}
           {line([3, 6, 7], '#0369a1')}{line([0, 3], '#38bdf8')}{line([3, 4, 5], '#38bdf8')}{line([0, 1, 2], '#fb923c')}
           <circle r="11" fill="#38bdf8" cx={head(poses[0], 0)} cy={head(poses[0], 1)}><animate attributeName="cx" dur={dur} repeatCount="indefinite" values={values((p) => head(p, 0))} /><animate attributeName="cy" dur={dur} repeatCount="indefinite" values={values((p) => head(p, 1))} /></circle>
           {ball && <circle r="9" fill="#fde047" cx={ball[0][0]} cy={ball[0][1]}><animate attributeName="cx" dur={dur} repeatCount="indefinite" values={ball.map((b) => b[0]).join(';')} /><animate attributeName="cy" dur={dur} repeatCount="indefinite" values={ball.map((b) => b[1]).join(';')} /></circle>}
@@ -1003,6 +1028,7 @@
         shoulder: angle(23 + hit, 11 + hit, 13 + hit),
         trunk: seen(11 + hit, 23 + hit) ? Math.round(Math.abs(Math.atan2(sh[0] - hip[0], hip[1] - sh[1])) * 180 / Math.PI) : null,
         handUp: seen(15 + hit) && lm[15 + hit].y < lm[11 + hit].y,
+        bothUp: seen(15, 16) && lm[15].y < lm[11].y && lm[16].y < lm[12].y,
         wristY: seen(15 + hit) ? lm[15 + hit].y : 9
       };
     }
@@ -1018,31 +1044,49 @@
 
     function poseReport(frames) {
       const ups = frames.filter((f) => f.m.handUp);
-      const contact = ups.length ? ups.reduce((a, b) => (b.m.wristY < a.m.wristY ? b : a)) : null;
-      const at = contact ? frames.indexOf(contact) : -1;
+      if (!ups.length) return [];
+      const contact = ups.reduce((a, b) => (b.m.wristY < a.m.wristY ? b : a));
+      const before = frames.filter((f) => f.time < contact.time && f.time >= contact.time - 0.9);
+      const after = frames.filter((f) => f.time > contact.time && f.time <= contact.time + 1);
       const deepest = (list) => list.filter((f) => f.m.knee !== null).sort((a, b) => a.m.knee - b.m.knee)[0];
-      const item = (title, frame, value, ok, good, fix) => ({ title, frame, detail: value === null || value === undefined ? 'No se ve' : `${value}°`, ok: value === null || value === undefined ? null : ok(value), good, fix });
-      if (!contact) return [];
-      const load = deepest(frames.slice(0, at)), land = deepest(frames.slice(at + 1));
+      const load = deepest(before), land = deepest(after);
+      const swing = before.filter((f) => f.m.shoulder !== null && !f.m.handUp).sort((a, b) => b.m.shoulder - a.m.shoulder)[0];
+      const both = before.find((f) => f.m.bothUp) || (contact.m.bothUp ? contact : null);
+      const time = load ? Number((contact.time - load.time).toFixed(2)) : null;
+      const item = (title, frame, value, unit, ok, yes, no) => {
+        const seen = value !== null && value !== undefined;
+        return { title, frame, detail: seen ? `${value}${unit}` : 'No se ve', ok: seen ? ok(value) : null, yes, no };
+      };
       return [
-        item('Flexión antes de saltar', load, load?.m.knee, (v) => v >= 80 && v <= 130, 'Cargas bien las piernas.', 'Busca cerca de 90° a 120° en la rodilla antes de despegar.'),
-        item('Codo en el contacto', contact, contact.m.elbow, (v) => v >= 150, 'Contactas con el brazo extendido.', 'Lanza el codo arriba primero y estira el brazo al golpear.'),
-        item('Altura del brazo', contact, contact.m.shoulder, (v) => v >= 140, 'El hombro abre bien hacia arriba.', 'Golpea más arriba, con la mano sobre la cabeza y algo adelante.'),
-        item('Tronco en el aire', contact, contact.m.trunk, (v) => v <= 30, 'Cuerpo controlado.', 'No te dobles de lado ni adelante antes de golpear.'),
-        item('Aterrizaje', land, land?.m.knee, (v) => v <= 145, 'Amortiguas con las rodillas.', 'Cae con los dos pies y dobla rodillas y cadera.')
+        item('Braceo atrás', swing, swing?.m.shoulder, '°', (v) => v >= 40, 'Lleva los dos brazos atrás antes de saltar.', 'No saltes con los brazos quietos al costado.'),
+        item('Flexión antes del despegue', load, load?.m.knee, '°', (v) => v >= 80 && v <= 130, 'Baja hasta unos 90° a 120° de rodilla.', 'No saltes con las piernas rectas ni te sientes demasiado.'),
+        item('Despegue explosivo', load, time, ' s', (v) => v <= 0.5, 'Sube apenas termines de bajar (en video normal, no en cámara lenta).', 'No hagas pausa abajo.'),
+        item('Los dos brazos suben', both || contact, both ? 'Sí' : 'No', '', (v) => v === 'Sí', 'Sube ambos brazos para ganar altura y armar el golpe.', 'No dejes abajo el brazo que no golpea.'),
+        item('Codo en el contacto', contact, contact.m.elbow, '°', (v) => v >= 150, 'Golpea con el brazo estirado.', 'No golpees con el codo doblado o bajo.'),
+        item('Altura del brazo', contact, contact.m.shoulder, '°', (v) => v >= 140, 'Contacta sobre la cabeza y algo adelante.', 'No esperes a que el balón baje al hombro.'),
+        item('Tronco en el aire', contact, contact.m.trunk, '°', (v) => v <= 30, 'Mantén el abdomen firme.', 'No te dobles antes de golpear.'),
+        item('Aterrizaje', land, land?.m.knee, '°', (v) => v <= 145, 'Cae con los dos pies y dobla rodillas y cadera.', 'No caigas con las piernas rígidas.')
       ];
     }
 
-    function PoseAnalysis({ videoRef }) {
+    function PoseAnalysis({ videoUrl, setVideoUrl }) {
+      const videoRef = useRef(null);
+      const model = useRef(null);
       const [frames, setFrames] = useState([]);
-      const [i, setI] = useState(0);
+      const [now, setNow] = useState(0);
       const [status, setStatus] = useState('');
       const [busy, setBusy] = useState(false);
-      const model = useRef(null);
+      const [size, setSize] = useState({ w: 9, h: 16 });
+      useEffect(() => {
+        let id;
+        const tick = () => { if (videoRef.current) setNow(videoRef.current.currentTime); id = requestAnimationFrame(tick); };
+        tick();
+        return () => cancelAnimationFrame(id);
+      }, []);
       const analyze = async () => {
         const video = videoRef.current;
-        if (!video?.videoWidth) { setStatus('Primero sube un video.'); return; }
-        setBusy(true); setFrames([]); setI(0);
+        if (!video?.videoWidth) { setStatus('Espera a que cargue el video.'); return; }
+        setBusy(true); setFrames([]);
         try {
           if (!model.current) {
             setStatus('Descargando el detector (solo la primera vez)...');
@@ -1054,7 +1098,7 @@
           canvas.width = Math.min(480, video.videoWidth);
           canvas.height = Math.round(canvas.width * video.videoHeight / video.videoWidth);
           const ctx = canvas.getContext('2d');
-          const total = Math.max(2, Math.min(90, Math.ceil(video.duration * 15)));
+          const total = Math.max(2, Math.min(300, Math.ceil(video.duration * 30)));
           const found = [];
           video.pause();
           for (let k = 0; k < total; k++) {
@@ -1062,39 +1106,58 @@
             if (Math.abs(video.currentTime - time) > 0.01) await new Promise((done) => { video.addEventListener('seeked', done, { once: true }); video.currentTime = time; setTimeout(done, 600); });
             ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
             const lm = model.current.detect(canvas).landmarks?.[0];
-            if (lm) found.push({ time, lm, img: canvas.toDataURL('image/jpeg', 0.6), w: canvas.width, h: canvas.height, m: measurePose(lm, canvas.width, canvas.height) });
-            setStatus(`Analizando fotograma ${k + 1} de ${total}`);
+            if (lm) found.push({ time, lm, m: measurePose(lm, canvas.width, canvas.height) });
+            if (k % 5 === 0) setStatus(`Analizando fotograma ${k + 1} de ${total}`);
             await new Promise((done) => setTimeout(done));
           }
+          video.currentTime = 0;
           setFrames(found);
-          setStatus(found.length ? `Persona detectada en ${found.length} de ${total} fotogramas.` : 'No detecté a nadie. Graba de lado, con el cuerpo completo y buena luz.');
-        } catch (err) { setStatus(`No se pudo analizar: ${err.message}. Se necesita internet y el archivo publicado en una web.`); }
+          setStatus(found.length ? 'Listo. Reproduce, avanza o retrocede el video.' : 'No detecté a nadie. Graba de lado y con el cuerpo completo.');
+        } catch (err) { setStatus(`No se pudo analizar: ${err.message}. Se necesita internet y abrir la app desde una web.`); }
         setBusy(false);
       };
-      const cur = frames[i];
+      const next = frames.findIndex((f) => f.time >= now);
+      const b = frames[next < 0 ? frames.length - 1 : next], a = frames[next > 0 ? next - 1 : 0];
+      const near = b && Math.min(Math.abs(b.time - now), Math.abs(a.time - now)) < 0.2;
+      const mix = near && b.time > a.time ? Math.max(0, Math.min(1, (now - a.time) / (b.time - a.time))) : 1;
+      const at = (k, axis) => (a.lm[k][axis] + (b.lm[k][axis] - a.lm[k][axis]) * mix) * (axis === 'x' ? size.w : size.h);
+      const cur = near ? (mix < 0.5 ? a : b) : null;
       const report = poseReport(frames);
+      const jump = (t) => { const v = videoRef.current; if (v) { v.pause(); v.currentTime = Math.max(0, Math.min(v.duration, t)); } };
       return (
-        <div className="lg:col-span-2 p-4 rounded-2xl bg-slate-900/80 border border-sky-400/30 space-y-3">
-          <div className="font-bold text-sky-300">Análisis de postura (remate y salto)</div>
-          <div className="text-slate-400">Graba de lado, con una sola persona de cuerpo completo y la cámara quieta.</div>
-          <button type="button" disabled={busy} onClick={analyze} className="w-full py-3 rounded-xl bg-sky-400 text-slate-950 font-black disabled:opacity-40">Detectar puntos y líneas</button>
-          {status && <div>{status}</div>}
-          {cur && <>
-            <svg viewBox={`0 0 ${cur.w} ${cur.h}`} className="w-full max-h-[60vh] rounded-xl bg-black">
-              <image href={cur.img} width={cur.w} height={cur.h} />
-              {BONES.map(([a, b]) => <line key={`${a}-${b}`} x1={cur.lm[a].x * cur.w} y1={cur.lm[a].y * cur.h} x2={cur.lm[b].x * cur.w} y2={cur.lm[b].y * cur.h} stroke="#38bdf8" strokeWidth={cur.w / 110} />)}
-              {[...new Set(BONES.flat())].map((k) => <circle key={k} cx={cur.lm[k].x * cur.w} cy={cur.lm[k].y * cur.h} r={cur.w / 90} fill="#fb923c" />)}
-            </svg>
-            <input type="range" aria-label="Fotograma" min="0" max={frames.length - 1} value={i} onChange={(e) => setI(Number(e.target.value))} className="w-full accent-sky-400" />
-            <div className="font-bold">Fotograma {i + 1} de {frames.length} ({cur.time.toFixed(2)} s)</div>
-            <div className="text-slate-300">Rodilla {cur.m.knee ?? '-'}°, codo {cur.m.elbow ?? '-'}°, hombro {cur.m.shoulder ?? '-'}°, tronco {cur.m.trunk ?? '-'}°</div>
-            {frameTips(cur.m).map((t) => <div key={t} className="p-2 rounded-lg bg-slate-950">{t}</div>)}
-            {!report.length && <div>No vi una mano por encima del hombro, así que no puedo evaluar un remate.</div>}
-            <div className="grid grid-cols-2 gap-2">
-              {report.map((c) => <button type="button" key={c.title} onClick={() => c.frame && setI(frames.indexOf(c.frame))} className={`text-left p-3 rounded-xl border space-y-1 ${c.ok === null ? 'border-white/10' : c.ok ? 'bg-emerald-950/50 border-emerald-400/40' : 'bg-rose-950/50 border-rose-400/40'}`}><b className="block">{c.ok === null ? '❔' : c.ok ? '✅' : '❌'} {c.title}</b><span className="block">{c.detail}</span><span className="block text-slate-300">{c.ok === null ? 'Graba con todo el cuerpo visible.' : c.ok ? c.good : c.fix}</span></button>)}
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-sky-400/30 space-y-3 text-xs">
+          <div className="font-bold text-sky-300">Análisis de técnica (remate y salto)</div>
+          <div className="text-slate-400">Graba de lado, una sola persona, cuerpo completo y cámara quieta.</div>
+          <input type="file" accept="video/*" onChange={(e) => { const file = e.target.files?.[0]; if (!file) return; if (videoUrl) URL.revokeObjectURL(videoUrl); setVideoUrl(URL.createObjectURL(file)); setFrames([]); setStatus(''); }} />
+          {videoUrl && <>
+            <div className="relative mx-auto max-w-xl">
+              <video ref={videoRef} src={videoUrl} controls playsInline muted preload="auto" controlsList="nofullscreen" onLoadedMetadata={(e) => setSize({ w: e.target.videoWidth, h: e.target.videoHeight })} className="block w-full rounded-xl bg-black" />
+              {cur && !busy && <svg viewBox={`0 0 ${size.w} ${size.h}`} className="absolute inset-0 w-full h-full pointer-events-none">
+                {BONES.map(([p, q]) => <line key={`${p}-${q}`} x1={at(p, 'x')} y1={at(p, 'y')} x2={at(q, 'x')} y2={at(q, 'y')} stroke="#38bdf8" strokeWidth={size.w / 110} strokeLinecap="round" />)}
+                {[...new Set(BONES.flat())].map((k) => <circle key={k} cx={at(k, 'x')} cy={at(k, 'y')} r={size.w / 90} fill="#fb923c" />)}
+              </svg>}
             </div>
-            <div className="text-slate-400">Los ángulos son estimados a partir de una imagen plana y los rangos son orientativos. Toca una tarjeta para ver ese momento.</div>
+            <div className="flex flex-wrap gap-2 justify-center">
+              <button type="button" onClick={() => jump(now - 1 / 30)} className="px-3 py-2 rounded-xl border border-white/15">⏮ Cuadro</button>
+              <button type="button" onClick={() => jump(now + 1 / 30)} className="px-3 py-2 rounded-xl border border-white/15">Cuadro ⏭</button>
+              {[0.25, 0.5, 1].map((v) => <button type="button" key={v} onClick={() => { const el = videoRef.current; el.playbackRate = v; el.play(); }} className="px-3 py-2 rounded-xl border border-white/15">▶ {v}x</button>)}
+            </div>
+            <button type="button" disabled={busy} onClick={analyze} className="w-full py-3 rounded-xl bg-sky-400 text-slate-950 font-black disabled:opacity-40">Analizar mi técnica</button>
           </>}
+          {status && <div>{status}</div>}
+          {cur && <div className="p-2 rounded-lg bg-slate-950 space-y-1">
+            <div className="text-slate-400">Rodilla {cur.m.knee ?? '-'}°, codo {cur.m.elbow ?? '-'}°, hombro {cur.m.shoulder ?? '-'}°, tronco {cur.m.trunk ?? '-'}°</div>
+            {frameTips(cur.m).map((t) => <div key={t}>{t}</div>)}
+          </div>}
+          {frames.length > 0 && !report.length && <div>No vi una mano sobre el hombro, así que no puedo evaluar un remate.</div>}
+          <div className="grid sm:grid-cols-2 gap-2">
+            {report.map((c) => <button type="button" key={c.title} onClick={() => c.frame && jump(c.frame.time)} className={`text-left p-3 rounded-xl border space-y-1 ${c.ok === null ? 'border-white/10' : c.ok ? 'bg-emerald-950/50 border-emerald-400/40' : 'bg-rose-950/50 border-rose-400/40'}`}>
+              <b className="block">{c.ok === null ? '❔' : c.ok ? '✅ Bien:' : '❌ Corrige:'} {c.title} ({c.detail})</b>
+              <span className="block text-emerald-200">Haz: {c.yes}</span>
+              <span className="block text-rose-200">Evita: {c.no}</span>
+            </button>)}
+          </div>
+          {report.length > 0 && <div className="text-slate-400">Ángulos estimados desde una imagen plana; los rangos son orientativos. Toca una tarjeta para ir a ese momento.</div>}
         </div>
       );
     }
@@ -2354,34 +2417,7 @@
                   </div>
                 )}
 
-                {activeTab === 'video' && (
-                  <div className="grid lg:grid-cols-2 gap-4 text-xs">
-                    <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-3">
-                      <div className="flex justify-between font-bold"><span className="text-orange-300">Análisis fotograma por fotograma</span><span>{aiVideoReport?.score ? `${aiVideoReport.score}/100` : 'Sin video'}</span></div>
-                      <input type="file" accept="video/*" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (videoUrl) URL.revokeObjectURL(videoUrl); setVideoUrl(URL.createObjectURL(f)); setVideoName(f.name); setAiVideoReport(null); setVideoProgress(0); }} />
-                      <label className="flex items-center justify-between text-[11px] text-slate-400"><span>Fotogramas</span><select value={frameSamples} onChange={(e) => setFrameSamples(Number(e.target.value))} className="bg-slate-950 border border-white/10 rounded-lg px-2 py-1 text-white"><option value={18}>18 (rápido)</option><option value={60}>60</option><option value={120}>120</option><option value={300}>Máximo (hasta 300)</option></select></label>
-                      {videoUrl && <video ref={videoRef} src={videoUrl} controls className="w-full rounded-xl bg-black max-h-52" />}
-                      <button type="button" disabled={analyzingVideo || !videoUrl} onClick={async () => { setAnalyzingVideo(true); setVideoProgress(0); try { const rep = await analyzeVideoFrameByFrame(videoRef.current, canvasRef.current, frameSamples, (pct) => setVideoProgress(pct)); setAiVideoReport(rep); notify(`Analizados ${rep.sampleCount} cuadros`); } finally { setAnalyzingVideo(false); } }} className="w-full py-2.5 rounded-xl bg-orange-500 text-slate-950 font-black disabled:opacity-40">{analyzingVideo ? `Analizando (${videoProgress}%)...` : 'Analizar fotograma por fotograma'}</button>
-                      <canvas ref={canvasRef} className="hidden" />
-                    </div>
-                    <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
-                      <div className="font-bold text-white">Reporte cuadro a cuadro</div>
-                      {aiVideoReport?.score ? (
-                        <>
-                          <div className="p-3 rounded-xl bg-orange-500/15 border border-orange-400/30 text-orange-100 font-semibold">{aiVideoReport.verdict} · {aiVideoReport.score}/100</div>
-                          <div className="grid grid-cols-2 gap-2">
-                            {(aiVideoReport.grid || []).map((c) => <div key={c.title} className={`p-3 rounded-xl border space-y-1 ${c.ok ? 'bg-emerald-950/40 border-emerald-400/40' : 'bg-rose-950/40 border-rose-400/40'}`}><div className="font-bold">{c.ok ? '✅ Acierto' : '❌ Por mejorar'}</div><div>{c.title}: {c.detail}</div><div className="text-slate-300">{c.how}</div></div>)}
-                          </div>
-                          <div className="text-slate-400">Movimiento por fotograma (toca una barra para ver ese momento)</div>
-                          <div className={`flex items-end h-24 ${aiVideoReport.frames.length > 60 ? '' : 'gap-0.5'}`}>
-                            {aiVideoReport.frames.map((f) => <button key={f.idx} title={`${f.time}s`} aria-label={`Ir a ${f.time} segundos`} onClick={() => { if (videoRef.current) videoRef.current.currentTime = f.time; }} className="bar flex-1 rounded-t bg-orange-400 hover:bg-sky-300" style={{ height: `${Math.max(4, (f.motion / Math.max(1, ...aiVideoReport.frames.map((x) => x.motion))) * 100)}%` }} />)}
-                          </div>
-                        </>
-                      ) : <div className="text-slate-400">Sin análisis todavía.</div>}
-                    </div>
-                  <PoseAnalysis key={videoUrl} videoRef={videoRef} />
-</div>
-                )}
+                {activeTab === 'video' && <PoseAnalysis videoUrl={videoUrl} setVideoUrl={setVideoUrl} />}
 
                 {activeTab === 'ai' && (
                   <div className="flex flex-col h-full min-h-[450px] space-y-3">
