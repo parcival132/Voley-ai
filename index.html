@@ -33,6 +33,7 @@
     main > div > div { animation: fadeSlideUp .4s ease-out both; }
     main > div > div + div { animation-delay: .1s; }
     [id^="sec-"] { scroll-margin-top: 90px; }
+    button.bar { min-height: 0 !important; min-width: 0; padding: 0; }
     .anim-enter {
       animation: fadeSlideUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
     }
@@ -345,8 +346,8 @@
       return Number((vals.reduce((a, b) => a + b, 0) / vals.length).toFixed(1));
     }
 
-    function scoreFieldTestToStats(test, position = 'Central') {
-      const base = defaultStatsForPosition(position);
+    function scoreFieldTestToStats(test, position = 'Central', current = null) {
+      const base = current || defaultStatsForPosition(position);
       const clamp100 = (n) => Math.max(0, Math.min(100, Math.round(n)));
       const jumpCm = Number(test?.jumpCm) || 0;
       const jumpScore = jumpCm ? jumpToScore100(jumpCm) : base.jump;
@@ -865,6 +866,120 @@
     });
     const keepHandle = (h) => idbHandle('readwrite', h);
 
+    const ZERO_STATS = { jump: 0, block: 0, spike: 0, receive: 0, defense: 0, serve: 0 };
+    const INITIAL_TESTS = [
+      ['Salto (cm)', 'jumpCm', null, 'Alcance saltando menos alcance de pie.'],
+      ['Bloqueo', 'blockHits', 10, 'De 10 bloqueos, cuántos cierran o desvían el balón.'],
+      ['Ataque', 'spikeHits', 15, 'De 15 remates, cuántos caen donde apuntaste.'],
+      ['Recepción', 'receiveGood', 15, 'De 15 saques recibidos, cuántos llegan al armador.'],
+      ['Defensa', 'defenseSaves', 15, 'De 15 ataques, cuántos levantas jugables.'],
+      ['Saque', 'serveIn', 15, 'De 15 saques, cuántos caen dentro.']
+    ];
+
+    function InitialTest({ data, setData, onClose }) {
+      const draft = data.baselineDraft || {};
+      const missing = INITIAL_TESTS.filter(([, key, total]) => {
+        const v = draft[key], n = Number(v);
+        return v === '' || v === undefined || !(total ? n >= 0 && n <= total : n >= 10 && n <= 133);
+      }).length;
+      const save = () => {
+        const trials = { ...draft, blockTotal: 10, spikeTotal: 15, receiveTotal: 15, defenseTotal: 15, serveTotal: 15 };
+        const stats = scoreFieldTestToStats(trials, data.profile.position);
+        const cm = Number(draft.jumpCm);
+        setData((p) => {
+          const jumps = [{ id: Date.now(), cm, date: new Date().toLocaleDateString('es-CL', { day: '2-digit', month: '2-digit' }) }, ...(p.jumps || [])].slice(0, 60);
+          return { ...p, playerStats: stats, jumps, needsBaseline: false, baselineDraft: {}, monthlyTests: [{ id: Date.now(), period: 'Inicial', initial: true, stats, trials, avg: calcStatsAvg(stats), deltaAvg: 0, jumpCm: cm }, ...(p.monthlyTests || [])].slice(0, 24) };
+        });
+        onClose();
+      };
+      return ReactDOM.createPortal(
+        <div className="fixed inset-0 z-[80] bg-slate-950 overflow-y-auto p-4">
+          <div className="max-w-md mx-auto space-y-3 text-sm">
+            <h2 className="text-2xl font-black">Tu test inicial</h2>
+            <p className="text-slate-400">Calienta antes. Con esto se calcula tu nivel de partida. Puedes avanzar por partes: lo que escribas queda guardado.</p>
+            {INITIAL_TESTS.map(([label, key, total, help]) => (
+              <label key={key} className="block p-3 rounded-2xl bg-slate-900 border border-white/10 space-y-1.5">
+                <span className="font-bold text-orange-300">{label}</span>
+                <span className="block text-slate-400 text-xs">{help}</span>
+                <input type="number" inputMode="numeric" min="0" max={total || 133} value={draft[key] ?? ''} onChange={(e) => { const v = e.target.value; setData((p) => ({ ...p, baselineDraft: { ...p.baselineDraft, [key]: v } })); }} placeholder={total ? `Aciertos de ${total}` : 'Ej: 35'} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2" />
+              </label>
+            ))}
+            <button disabled={missing > 0} onClick={save} className="w-full py-4 rounded-2xl bg-orange-500 text-slate-950 font-black disabled:opacity-40">{missing ? `Faltan ${missing} pruebas` : 'Guardar mi nivel inicial'}</button>
+            <button onClick={onClose} className="w-full py-3 underline text-slate-400">Hacerlo después</button>
+          </div>
+        </div>, document.body);
+    }
+
+    function Progress({ data, setData }) {
+      const [open, setOpen] = useState(Boolean(data.needsBaseline));
+      const tests = data.monthlyTests || [];
+      const from = tests.findIndex((t) => t.initial);
+      const series = from < 0 ? [] : tests.slice(0, from + 1).reverse();
+      const first = series[0], last = series[series.length - 1];
+      const start = () => {
+        if (!data.needsBaseline && !window.confirm('Tus puntajes actuales se reemplazarán por los de un test nuevo. ¿Continuar?')) return;
+        setData((p) => ({ ...p, needsBaseline: true, playerStats: { ...ZERO_STATS } }));
+        setOpen(true);
+      };
+      return (
+        <div className="p-4 rounded-2xl bg-slate-900/80 border border-orange-400/30 space-y-2 text-xs">
+          <div className="font-bold text-orange-300">Tu progreso</div>
+          {data.needsBaseline ? <div>Nivel inicial pendiente. Tus puntajes parten en 0 hasta que hagas el test.</div>
+            : first ? <>
+              <div>Inicio: <b>{first.avg}</b>. Último test: <b>{last.avg}</b> ({last.avg >= first.avg ? '+' : ''}{(last.avg - first.avg).toFixed(1)}).</div>
+              <div className="flex items-end gap-1 h-20">{series.map((t) => <div key={t.id} title={`${t.period}: ${t.avg}`} className="bar flex-1 max-w-[32px] rounded-t bg-orange-400" style={{ height: `${Math.max(3, t.avg)}%` }} />)}</div>
+            </> : <div>Aún no tienes un test inicial para comparar.</div>}
+          <button type="button" onClick={data.needsBaseline ? () => setOpen(true) : start} className="px-3 py-2 rounded-xl bg-orange-500 text-slate-950 font-black">{data.needsBaseline ? 'Hacer mi test inicial' : 'Rehacer test inicial'}</button>
+          {open && data.needsBaseline && <InitialTest data={data} setData={setData} onClose={() => setOpen(false)} />}
+        </div>
+      );
+    }
+
+    function TrainToday({ data, setData, drills }) {
+      const [run, setRun] = useState(null);
+      const [rest, setRest] = useState(0);
+      useEffect(() => {
+        if (!rest) return;
+        const t = setTimeout(() => { if (rest === 1) navigator.vibrate?.(200); setRest(rest - 1); }, 1000);
+        return () => clearTimeout(t);
+      }, [rest]);
+      useEffect(() => {
+        if (!run) return;
+        let lock; let closed = false;
+        navigator.wakeLock?.request('screen').then((l) => { if (closed) l.release(); else lock = l; }).catch(() => {});
+        return () => { closed = true; lock?.release(); };
+      }, [Boolean(run)]);
+      const sessions = data.sessions || [];
+      const since = new Date(); since.setDate(since.getDate() - 6);
+      const week = new Set(sessions.map((x) => x.date).filter((d) => d >= since.toLocaleDateString('en-CA'))).size;
+      const drill = run && run.list[run.i];
+      const next = () => {
+        const sets = run.sets + 1;
+        if (run.set < drill.sets) { setRun({ ...run, set: run.set + 1, sets }); setRest(drill.rest); return; }
+        if (run.i < run.list.length - 1) { setRun({ ...run, i: run.i + 1, set: 1, sets }); setRest(drill.rest); return; }
+        setData((p) => ({ ...p, sessions: [{ id: Date.now(), date: new Date().toLocaleDateString('en-CA'), sets, exercises: run.list.length }, ...(p.sessions || [])].slice(0, 200) }));
+        setRun({ ...run, done: true, sets });
+      };
+      const close = () => { setRun(null); setRest(0); };
+      return (
+        <div className="p-4 rounded-2xl bg-slate-900/90 border border-emerald-400/30 space-y-3 text-xs">
+          <div className="font-bold">¿Cómo llegas hoy?</div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[['Bajo', '💪 Con energía'], ['Medio', '🙂 Normal'], ['Alto', '😮‍💨 Con cansancio']].map(([k, l]) => <button key={k} onClick={() => setData((p) => ({ ...p, fatigueLevel: k }))} className={`py-2 rounded-xl border font-bold ${data.fatigueLevel === k ? 'bg-emerald-400 text-slate-950 border-emerald-300' : 'border-white/10'}`}>{l}</button>)}
+          </div>
+          <button disabled={!drills.length} onClick={() => setRun({ list: drills, i: 0, set: 1, sets: 0 })} className="w-full py-3 rounded-2xl bg-emerald-400 text-slate-950 font-black text-sm disabled:opacity-40">▶ Empezar entrenamiento</button>
+          <div className="text-slate-400">Últimos 7 días: {week} con entrenamiento. Sesiones guardadas: {sessions.length}.</div>
+          {run && ReactDOM.createPortal(
+            <div className="fixed inset-0 z-[90] bg-slate-950 flex flex-col items-center justify-center gap-5 p-6 text-center overflow-y-auto">
+              {run.done ? <><div className="text-5xl">🏐</div><div className="text-2xl font-black">Entrenamiento completado</div><div className="text-slate-300">{run.list.length} ejercicios y {run.sets} series.</div></>
+              : rest ? <><div className="text-slate-400">Descansa</div><div className="text-7xl font-black tabular-nums text-orange-300">{rest}</div><div className="text-slate-300">Sigue: {drill.name}, serie {run.set} de {drill.sets}</div><button onClick={() => setRest(0)} className="px-6 py-3 rounded-2xl border border-white/20">Saltar descanso</button></>
+              : <><div className="text-slate-400">Ejercicio {run.i + 1} de {run.list.length}</div><div className="text-2xl font-black">{drill.name}</div><div className="text-orange-300 text-lg font-bold">Serie {run.set} de {drill.sets}: {drill.reps}{/^[\d+]+$/.test(drill.reps) ? ' repeticiones' : ''}</div><div className="text-slate-300 max-w-sm">{drill.cue}</div><button onClick={next} className="w-full max-w-sm py-5 rounded-2xl bg-emerald-400 text-slate-950 text-lg font-black">✓ Serie hecha</button></>}
+              <button onClick={close} className="underline text-slate-400">{run.done ? 'Cerrar' : 'Salir sin guardar'}</button>
+            </div>, document.body)}
+        </div>
+      );
+    }
+
     function WeekPlanner({ cfg, onChange }) {
       const [own, setOwn] = useState('');
       const day = cfg.day || todayName();
@@ -951,6 +1066,9 @@
         monthlyTests: Array.isArray(parsed.monthlyTests) ? parsed.monthlyTests : [],
         customIdols: mergedCustomIdols,
         idolVideos: parsed.idolVideos || {},
+        needsBaseline: Boolean(parsed.needsBaseline),
+        baselineDraft: parsed.baselineDraft || {},
+        sessions: Array.isArray(parsed.sessions) ? parsed.sessions : [],
         routineConfig: { ...DEFAULT_DATA.routineConfig, ...(parsed.routineConfig || {}) },
         social: cleanSocial,
         videoAnalyses: Array.isArray(parsed.videoAnalyses) ? parsed.videoAnalyses : [],
@@ -1008,8 +1126,9 @@
         setTimeout(resolve, 260);
       });
       const frames = [];
-      let prevGray = null, sumLum = 0, sumEdge = 0, sumMotion = 0, peakIdx = 0, peakMotion = -1;
-      const totalSteps = Math.max(6, Math.min(36, Number(sampleCount) || 18));
+      const history = []; let prevGray = null, sumLum = 0, sumEdge = 0, sumMotion = 0, peakIdx = 0, peakMotion = -1;
+      const totalSteps = Math.max(6, Math.min(300, Math.ceil(duration * 30), Number(sampleCount) || 18));
+      const lag = Math.max(1, Math.round((totalSteps - 1) / 17));
       for (let i = 0; i < totalSteps; i++) {
         const t = totalSteps === 1 ? 0 : (i / (totalSteps - 1)) * Math.max(0.05, duration - 0.05);
         await seekTo(t);
@@ -1027,7 +1146,7 @@
         const edgeEnergy = edgeAcc / Math.max(1, gray.length);
         const motionEnergy = prevGray ? motionAcc / Math.max(1, gray.length) : 0;
         if (motionEnergy > peakMotion) { peakMotion = motionEnergy; peakIdx = i; }
-        sumLum += avgLum; sumEdge += edgeEnergy; sumMotion += motionEnergy; prevGray = gray;
+        sumLum += avgLum; sumEdge += edgeEnergy; sumMotion += motionEnergy; history.push(gray); if (history.length > lag) history.shift(); prevGray = history[0];
         const thumb = (i === 0 || i === peakIdx || i === totalSteps - 1 || i % Math.max(1, Math.floor(totalSteps / 6)) === 0) ? canvasEl.toDataURL('image/jpeg', 0.55) : null;
         frames.push({ idx: i + 1, time: Number(t.toFixed(2)), lum: Math.round(avgLum), edge: Number(edgeEnergy.toFixed(1)), motion: Number(motionEnergy.toFixed(1)), thumb });
         if (onProgress) onProgress(Math.round(((i + 1) / totalSteps) * 100));
@@ -1209,7 +1328,7 @@
       }, [data.playerStats, data.profile.position, data.jumps?.length]);
 
       const applyFieldTrialsToDraft = (silent = false) => {
-        const computed = scoreFieldTestToStats(testTrials, data.profile.position);
+        const computed = scoreFieldTestToStats(testTrials, data.profile.position, data.playerStats);
         setTestDraft((prev) => ({
           ...prev,
           jump: String(computed.jump),
@@ -1523,7 +1642,7 @@
           delete deletedMap[code];
           safeStorageSet(DELETED_ACCOUNTS_KEY, JSON.stringify(deletedMap));
         }
-        const newData = { ...DEFAULT_DATA, jumps: vaultJumps, playerStats: defaultStatsForPosition(regForm.position), profile: { ...regForm, name: trimmedName, idolId: resolved.id }, customIdols, routineConfig: initialRoutine, fatigueLevel: 'Bajo', social: { ...DEFAULT_DATA.social, inviteCode: code } };
+        const newData = { ...DEFAULT_DATA, jumps: vaultJumps, playerStats: { ...ZERO_STATS }, needsBaseline: true, profile: { ...regForm, name: trimmedName, idolId: resolved.id }, customIdols, routineConfig: initialRoutine, fatigueLevel: 'Bajo', social: { ...DEFAULT_DATA.social, inviteCode: code } };
         const suggestedName = `volleycoach-${trimmedName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'perfil'}.json`;
         if (window.showSaveFilePicker) {
           try {
@@ -1647,7 +1766,7 @@
       const saveMonthlyTest = (e) => {
         e.preventDefault();
         const usedTrials = hasAnyFieldTrialData(testTrials);
-        const fromTrials = usedTrials ? scoreFieldTestToStats(testTrials, data.profile.position) : null;
+        const fromTrials = usedTrials ? scoreFieldTestToStats(testTrials, data.profile.position, data.playerStats) : null;
         const nextStats = normalizeStatsObject(fromTrials || testDraft, data.profile.position);
         const avg = calcStatsAvg(nextStats);
         const prevTest = data.monthlyTests?.[0] || null;
@@ -1855,10 +1974,11 @@
                         <label className="space-y-1"><span className="text-[11px] text-slate-400">Nivel</span><select value={data.profile.level} onChange={(e) => setData((p) => ({ ...p, profile: { ...p.profile, level: e.target.value } }))} className="w-full bg-slate-900 border border-white/10 rounded-xl p-2.5"><option>Principiante</option><option>Intermedio</option><option>Avanzado</option></select></label>
                       </div>
 
-                      <div id="sec-stats" className="p-4 rounded-2xl bg-slate-900/75 border border-white/10 space-y-2.5">
+                      <Progress data={data} setData={setData} />
+<div id="sec-stats" className="p-4 rounded-2xl bg-slate-900/75 border border-white/10 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <span className="text-xs font-bold text-orange-300">Editar las 6 stats (hexágono + ranking)</span>
-                          <button type="button" onClick={() => { const reset = defaultStatsForPosition(data.profile.position); setData((p) => ({ ...p, playerStats: reset })); notify('Stats base por posición'); }} className="text-[10px] px-2 py-0.5 rounded bg-slate-800 text-slate-300">Base posición</button>
+                          
                         </div>
                         <div className="grid grid-cols-2 gap-2.5 text-xs">
                           {RADAR_AXES.map((ax) => (
@@ -2035,7 +2155,8 @@
                         </div>
                       </div>
 
-                      <WeekPlanner cfg={data.routineConfig} onChange={(c) => setData((p) => ({ ...p, routineConfig: { ...p.routineConfig, ...c } }))} />
+                      <TrainToday data={data} setData={setData} drills={routineDrills} />
+<WeekPlanner cfg={data.routineConfig} onChange={(c) => setData((p) => ({ ...p, routineConfig: { ...p.routineConfig, ...c } }))} />
                       {!routineDrills.length && <div className="p-4 rounded-2xl border border-white/10 text-sm">Día de descanso. Elige un enfoque arriba si quieres entrenar.</div>}
                       {routineDrills.map((item) => {
                         const isDone = completedDrillIds.includes(item.id);
@@ -2072,7 +2193,7 @@
                     <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-3">
                       <div className="flex justify-between font-bold"><span className="text-orange-300">Análisis fotograma por fotograma</span><span>{aiVideoReport?.score ? `${aiVideoReport.score}/100` : 'Sin video'}</span></div>
                       <input type="file" accept="video/*" onChange={(e) => { const f = e.target.files?.[0]; if (!f) return; if (videoUrl) URL.revokeObjectURL(videoUrl); setVideoUrl(URL.createObjectURL(f)); setVideoName(f.name); setAiVideoReport(null); setVideoProgress(0); }} />
-                      <label className="flex items-center justify-between text-[11px] text-slate-400"><span>Fotogramas</span><select value={frameSamples} onChange={(e) => setFrameSamples(Number(e.target.value))} className="bg-slate-950 border border-white/10 rounded-lg px-2 py-1 text-white"><option value={12}>12</option><option value={18}>18</option><option value={28}>28</option></select></label>
+                      <label className="flex items-center justify-between text-[11px] text-slate-400"><span>Fotogramas</span><select value={frameSamples} onChange={(e) => setFrameSamples(Number(e.target.value))} className="bg-slate-950 border border-white/10 rounded-lg px-2 py-1 text-white"><option value={18}>18 (rápido)</option><option value={60}>60</option><option value={120}>120</option><option value={300}>Máximo (hasta 300)</option></select></label>
                       {videoUrl && <video ref={videoRef} src={videoUrl} controls className="w-full rounded-xl bg-black max-h-52" />}
                       <button type="button" disabled={analyzingVideo || !videoUrl} onClick={async () => { setAnalyzingVideo(true); setVideoProgress(0); try { const rep = await analyzeVideoFrameByFrame(videoRef.current, canvasRef.current, frameSamples, (pct) => setVideoProgress(pct)); setAiVideoReport(rep); notify(`Analizados ${rep.sampleCount} cuadros`); } finally { setAnalyzingVideo(false); } }} className="w-full py-2.5 rounded-xl bg-orange-500 text-slate-950 font-black disabled:opacity-40">{analyzingVideo ? `Analizando (${videoProgress}%)...` : 'Analizar fotograma por fotograma'}</button>
                       <canvas ref={canvasRef} className="hidden" />
@@ -2086,7 +2207,7 @@
                             {(aiVideoReport.grid || []).map((c) => <div key={c.title} className={`p-3 rounded-xl border space-y-1 ${c.ok ? 'bg-emerald-950/40 border-emerald-400/40' : 'bg-rose-950/40 border-rose-400/40'}`}><div className="font-bold">{c.ok ? '✅ Acierto' : '❌ Por mejorar'}</div><div>{c.title}: {c.detail}</div><div className="text-slate-300">{c.how}</div></div>)}
                           </div>
                           <div className="text-slate-400">Movimiento por fotograma (toca una barra para ver ese momento)</div>
-                          <div className="flex items-end gap-0.5 h-24">
+                          <div className={`flex items-end h-24 ${aiVideoReport.frames.length > 60 ? '' : 'gap-0.5'}`}>
                             {aiVideoReport.frames.map((f) => <button key={f.idx} title={`${f.time}s`} aria-label={`Ir a ${f.time} segundos`} onClick={() => { if (videoRef.current) videoRef.current.currentTime = f.time; }} className="bar flex-1 rounded-t bg-orange-400 hover:bg-sky-300" style={{ height: `${Math.max(4, (f.motion / Math.max(1, ...aiVideoReport.frames.map((x) => x.motion))) * 100)}%` }} />)}
                           </div>
                         </>
@@ -2298,6 +2419,11 @@
         </div>
       );
     }
+
+    ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
+  </script>
+</body>
+</html>
 
     ReactDOM.createRoot(document.getElementById('root')).render(<ErrorBoundary><App /></ErrorBoundary>);
   </script>
