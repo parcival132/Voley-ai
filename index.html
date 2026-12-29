@@ -786,11 +786,13 @@
     const SUPABASE_URL = 'https://nkkvpkdswgsjrcnvqyhl.supabase.co';
     const SUPABASE_KEY = 'sb_publishable_1hkscyJnfyHhNoLxW2ZXaQ_iZDuRPzX';
 
+    const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+
     async function db(path, body) {
       const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
       if (SUPABASE_KEY.startsWith('eyJ')) headers.Authorization = `Bearer ${SUPABASE_KEY}`;
       const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, body ? { method: 'POST', headers, body: JSON.stringify(body) } : { headers });
-      if (!res.ok) throw new Error(`Error ${res.status}`);
+      if (!res.ok) throw new Error(`Error ${res.status}: ${(await res.text()).slice(0, 160)}`);
       const text = await res.text();
       return text ? JSON.parse(text) : null;
     }
@@ -798,40 +800,73 @@
     function OnlineRanking({ data, setData, stats, jump }) {
       const [rows, setRows] = useState([]);
       const [msg, setMsg] = useState('');
+      const [scope, setScope] = useState('mundo');
+      const [sort, setSort] = useState('avg');
       const ready = SUPABASE_URL && SUPABASE_KEY;
+      const mine = data.social.onlineId;
+      const friends = data.social.onlineFriends || [];
+      const hidden = data.social.hiddenOnline || [];
       const load = async () => {
-        try { setRows(await db('ranking?select=code,name,pos,region,jump,avg&order=avg.desc&limit=50')); }
+        try { setRows(await db('ranking?select=code,name,pos,region,jump,avg,stats&order=avg.desc&limit=200')); }
         catch (e) { setMsg(`No se pudo cargar: ${e.message}`); }
       };
-      useEffect(() => { if (ready) load(); }, []);
       const publish = async () => {
-        const id = data.social.onlineId || crypto.randomUUID();
-        const secret = data.social.onlineSecret || crypto.randomUUID();
+        const id = data.social.onlineId || newId();
+        const secret = data.social.onlineSecret || newId();
         setData((p) => ({ ...p, social: { ...p.social, onlineId: id, onlineSecret: secret } }));
         try {
-          await db('rpc/publicar', { p_code: id, p_secret: secret, p_name: data.profile.name.slice(0, 24), p_pos: data.profile.position, p_region: data.profile.region || '', p_jump: jump || 0, p_avg: calcStatsAvg(stats), p_stats: stats });
+          await db('rpc/publicar', { p_code: id, p_secret: secret, p_name: data.profile.name.slice(0, 24), p_pos: data.profile.position, p_region: (data.profile.region || '').slice(0, 40), p_jump: jump || 0, p_avg: calcStatsAvg(stats), p_stats: { ...stats, city: data.profile.city || '', country: data.profile.country || '' } });
           setMsg('Publicado'); load();
         } catch (e) { setMsg(`No se pudo publicar: ${e.message}`); }
       };
       const remove = async () => {
-        try { await db('rpc/borrar', { p_code: data.social.onlineId, p_secret: data.social.onlineSecret }); setMsg('Borrado del ranking'); load(); }
-        catch (e) { setMsg(`No se pudo borrar: ${e.message}`); }
+        try {
+          await db('rpc/borrar', { p_code: mine, p_secret: data.social.onlineSecret });
+          setData((p) => ({ ...p, social: { ...p.social, onlineId: '', onlineSecret: '' } }));
+          setMsg('Borrado del ranking'); load();
+        } catch (e) { setMsg(`No se pudo borrar: ${e.message}`); }
       };
+      useEffect(() => {
+        if (!ready) return;
+        if (mine) publish(); else load();
+        const timer = setInterval(load, 30000);
+        return () => clearInterval(timer);
+      }, []);
+      const place = { ciudad: (p) => [p.stats?.city, data.profile.city], region: (p) => [p.region, data.profile.region], pais: (p) => [p.stats?.country, data.profile.country] };
+      const value = (p) => Number(sort === 'avg' ? p.avg : sort === 'jump' ? p.jump : p.stats?.[sort]) || 0;
+      const list = rows.filter((p) => {
+        if (hidden.includes(p.code) || isInappropriate(p.name)) return false;
+        if (p.code === mine || scope === 'mundo') return true;
+        if (scope === 'amigos') return friends.includes(p.code);
+        const [theirs, own] = place[scope](p);
+        return !own || normalizeText(theirs).trim() === normalizeText(own).trim();
+      }).sort((a, b) => value(b) - value(a));
+      const chip = (active) => `px-2.5 py-1.5 rounded-lg font-bold border ${active ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-950 text-slate-300 border-white/10'}`;
+      const social = (key, next) => setData((p) => ({ ...p, social: { ...p.social, [key]: next } }));
       return (
-        <div className="p-4 rounded-2xl bg-slate-900/70 border border-emerald-400/30 space-y-2">
-          <div className="font-bold text-emerald-300">Ranking en línea</div>
-          {!ready ? <div className="text-slate-400">Falta configurar la base de datos en el archivo (SUPABASE_URL y SUPABASE_KEY).</div> : <>
-            <div className="text-slate-400">Al publicar, cualquiera puede ver tu apodo, posición, región, salto y puntajes.</div>
+        <div className="p-4 rounded-2xl bg-slate-900/70 border border-emerald-400/30 space-y-2 text-xs">
+          <div className="font-bold text-emerald-300">🌐 Rankings en línea ({rows.length} {rows.length === 1 ? 'cuenta' : 'cuentas'})</div>
+          {!ready ? <div className="text-slate-400">Falta configurar la base de datos (SUPABASE_URL y SUPABASE_KEY).</div> : <>
+            <div className="text-slate-400">Al publicar, cualquiera puede ver tu apodo, posición, ciudad, región, país, salto y puntajes.</div>
             <div className="flex gap-2 flex-wrap">
-              <button onClick={publish} className="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black">Publicar mis stats</button>
-              <button onClick={load} className="px-3 py-2 rounded-xl border border-white/15">Actualizar</button>
-              {data.social.onlineId && <button onClick={remove} className="px-3 py-2 text-rose-300 underline">Borrarme</button>}
+              <button type="button" onClick={publish} className="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black">Publicar mis stats</button>
+              <button type="button" onClick={load} className="px-3 py-2 rounded-xl border border-white/15">Actualizar</button>
+              {mine && <button type="button" onClick={remove} className="px-3 py-2 text-rose-300 underline">Borrarme</button>}
             </div>
-            <div>{msg}</div>
-            {rows.map((p, i) => <div key={p.code} className={`p-2 rounded-xl space-y-1 ${p.code === data.social.onlineId ? 'bg-orange-500/20' : 'bg-slate-950'}`}>
-              <div className="flex justify-between gap-2"><b>{['🥇','🥈','🥉'][i] || `#${i + 1}`} {p.name}</b><span className="text-orange-300">Prom {p.avg}</span></div>
-              <div className="text-slate-400">{p.pos}, {p.region || 'sin región'}, {p.jump} cm</div>
+            {msg && <div>{msg}</div>}
+            <div className="flex gap-1.5 flex-wrap">{[['mundo', 'Mundial'], ['pais', 'País'], ['region', 'Región'], ['ciudad', 'Ciudad'], ['amigos', 'Amigos']].map(([k, l]) => <button type="button" key={k} onClick={() => setScope(k)} className={chip(scope === k)}>{l}</button>)}</div>
+            <div className="flex gap-1.5 flex-wrap">{[['avg', 'Promedio'], ['jump', 'Salto (cm)'], ['block', 'Bloqueo'], ['spike', 'Ataque'], ['receive', 'Recepción'], ['defense', 'Defensa'], ['serve', 'Saque']].map(([k, l]) => <button type="button" key={k} onClick={() => setSort(k)} className={chip(sort === k)}>{l}</button>)}</div>
+            {scope === 'amigos' && !friends.length && <div className="text-slate-400">Para agregar amigos, ve a Mundial y toca ☆ junto a su nombre.</div>}
+            {list.map((p, i) => <div key={p.code} className={`p-2.5 rounded-xl space-y-1 ${p.code === mine ? 'bg-orange-500/20' : 'bg-slate-950'}`}>
+              <div className="flex justify-between gap-2"><b>{['🥇','🥈','🥉'][i] || `#${i + 1}`} {p.name}{p.code === mine ? ' (tú)' : ''}</b><span className="text-orange-300 font-bold">{value(p)}</span></div>
+              <div className="text-slate-400">{[p.pos, p.stats?.city, `salto ${p.jump} cm`, `prom. ${p.avg}`].filter(Boolean).join(', ')}</div>
+              <div className="h-1.5 rounded bg-slate-800"><div className="h-full rounded bg-orange-400" style={{ width: `${Math.min(100, p.avg)}%` }} /></div>
+              {p.code !== mine && <div className="flex gap-3">
+                <button type="button" onClick={() => social('onlineFriends', friends.includes(p.code) ? friends.filter((c) => c !== p.code) : [...friends, p.code])} className="text-sky-300 font-bold">{friends.includes(p.code) ? '★ Amigo' : '☆ Agregar amigo'}</button>
+                <button type="button" onClick={() => social('hiddenOnline', [...hidden, p.code])} className="text-slate-400 underline">Ocultar</button>
+              </div>}
             </div>)}
+            {hidden.length > 0 && <button type="button" onClick={() => social('hiddenOnline', [])} className="underline text-slate-400">Mostrar ocultos ({hidden.length})</button>}
           </>}
         </div>
       );
@@ -2453,63 +2488,11 @@
                           <input value={invitePasteInput} onChange={(e) => setInvitePasteInput(e.target.value)} placeholder="Pega código VC1. o código del compañero" className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2" />
                           <button type="submit" className="px-3.5 py-2 rounded-xl bg-orange-500 text-slate-950 font-black">Conectar</button>
                         </form>
-                        <div className="flex flex-wrap items-center gap-1.5 pt-1">
-                          <span className="text-[10px] text-slate-400 mr-1">Ordenar por:</span>
-                          {[['avg', 'Promedio'], ['jump', 'Salto'], ['block', 'Bloqueo'], ['spike', 'Ataque'], ['receive', 'Recepción'], ['defense', 'Defensa'], ['serve', 'Saque']].map(([k, l]) => (
-                            <button key={k} type="button" onClick={() => setRankingSortBy(k)} className={`px-2 py-0.5 rounded text-[10px] font-bold border ${rankingSortBy === k ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-950 text-slate-400 border-white/10'}`}>{l}</button>
-                          ))}
-                        </div>
+                        
                         <div className="text-[10px] text-slate-400">Amistad recíproca + purga de cuentas eliminadas · Auto-sync cada 10 min (último: {lastRankingSync} · tick {busTick}) · Bloqueados: {(data.social?.blockedUsers || []).length}</div>
                       </div>
 
-                      <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
-                        <div className="font-bold text-white">Ranking de amigos (promedio 6 stats + especialidad)</div>
-                        {friendsRanking.length ? friendsRanking.map((p) => (
-                          <div key={p.key} className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${chosenPlayer?.key === p.key ? 'bg-orange-500/15 border-orange-400/50' : 'bg-slate-950 border-white/5'}`}>
-                            <button type="button" onClick={() => { setSelectedTargetPlayerKey(p.key); if (p.code && p.key !== myKey) { setChatPeerCode(p.code); markPeerSeen(p.code); } }} className="text-left flex-1 space-y-0.5">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold">{['🥇','🥈','🥉'][p.rank - 1] || `#${p.rank}`} {p.name}</span>
-                                <span className="text-orange-300 font-bold">Prom {p.metrics.avg}</span>
-                                <span className="text-slate-400 text-[10px]">· {p.jump} cm ({p.metrics.jumpPctOf133}%)</span>
-                                {p.key === myKey && <span className="text-[9px] px-1.5 py-0.5 rounded bg-orange-500/20 text-orange-200">Tú</span>}
-                                {unreadByPeer[String(p.code || '').toUpperCase()] > 0 && <span className="w-2 h-2 rounded-full bg-orange-400" />}
-                              </div>
-                              <div className="text-[10px] text-sky-300">Destaca en: {p.metrics.specialtyText}</div>
-                              <div className="h-1.5 rounded bg-slate-800"><div className="bar-x h-full rounded bg-orange-400" style={{ width: `${Math.min(100, p.metrics.avg)}%` }} /></div>
-                            </button>
-                            {p.key !== myKey && (
-                              <div className="flex gap-1 shrink-0">
-                                <button type="button" onClick={() => removeFriend(p.code, p.name)} className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">Eliminar</button>
-                                <button type="button" onClick={() => reportAndBlockUser(p.code, p.name, 'Reporte desde ranking de amigos')} className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[10px]">Bloquear</button>
-                              </div>
-                            )}
-                          </div>
-                        )) : <div className="text-[11px] text-slate-400">Sin amigos conectados todavía.</div>}
                       </div>
-
-                      <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2">
-                        <div className="flex justify-between items-center">
-                          <span className="font-bold text-white">Ranking mundial (promedio 6 stats + especialidad)</span>
-                          <div className="flex gap-1">
-                            {[['ciudad', 'Ciudad'], ['region', 'Región'], ['pais', 'País']].map(([k, l]) => <button key={k} onClick={() => setWorldScope(k)} className={`px-2 py-1 rounded text-[10px] font-bold ${worldScope === k ? 'bg-orange-500 text-slate-950' : 'bg-slate-950 text-slate-400'}`}>{l}</button>)}
-                          </div>
-                        </div>
-                        {worldRanking.map((p) => (
-                          <div key={p.key} className={`p-2.5 rounded-xl border flex flex-wrap items-center justify-between gap-2 ${chosenPlayer?.key === p.key ? 'bg-orange-500/15 border-orange-400/50' : 'bg-slate-950 border-white/5'}`}>
-                            <button type="button" onClick={() => setSelectedTargetPlayerKey(p.key)} className="text-left flex-1 space-y-0.5">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-bold">{['🥇','🥈','🥉'][p.rank - 1] || `#${p.rank}`} {p.name}</span>
-                                <span className="text-orange-300 font-bold">Prom {p.metrics.avg}</span>
-                                <span className="text-slate-400 text-[10px]">· {p.jump} cm ({p.metrics.jumpPctOf133}%)</span>
-                              </div>
-                              <div className="text-[10px] text-sky-300">Destaca en: {p.metrics.specialtyText}</div>
-                              <div className="h-1.5 rounded bg-slate-800"><div className="bar-x h-full rounded bg-orange-400" style={{ width: `${Math.min(100, p.metrics.avg)}%` }} /></div>
-                            </button>
-                            {p.key !== myKey && <button type="button" onClick={() => reportAndBlockUser(p.code, p.name, 'Reporte desde ranking mundial')} className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[10px] shrink-0">Bloquear</button>}
-                          </div>
-                        ))}
-                      </div>
-                    </div>
 
                     <div className="space-y-4">
                       <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2.5">
@@ -2546,7 +2529,7 @@
                       <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2.5">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
                           <div className="flex items-center gap-2">
-                            <span className="font-bold text-white">Chat directo</span>
+                            <span className="font-bold text-white">Chat directo (solo este equipo)</span>
                             {activePeerCode && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px]"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />{activePeerName} · {peerThread.length}</span>}
                           </div>
                           {activePeerCode && (
