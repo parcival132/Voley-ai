@@ -783,8 +783,8 @@
       return [...auto, ...own].filter((d) => !removed.includes(d.name));
     }
 
-    const SUPABASE_URL = '';
-    const SUPABASE_KEY = '';
+    const SUPABASE_URL = 'https://nkkvpkdswgsjrcnvqyhl.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_1hkscyJnfyHhNoLxW2ZXaQ_iZDuRPzX';
 
     async function db(path, body) {
       const headers = { apikey: SUPABASE_KEY, 'Content-Type': 'application/json' };
@@ -2080,8 +2080,8 @@
               </div>
               <div className="p-6 lg:p-10 flex flex-col justify-center space-y-3">
                 {authError && <div className="p-3 rounded-xl bg-rose-500/15 border border-rose-400/30 text-xs text-rose-200">{authError}</div>}
-                <button onClick={handleLoginWithFilePicker} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-sm">Iniciar sesión y anclar JSON</button>
-                <input ref={loginFileRef} type="file" accept=".json,application/json" onChange={handleImportJsonFallback} className="hidden" />
+                <button onClick={handleLoginWithFilePicker} className="w-full py-3.5 rounded-2xl bg-orange-500 hover:bg-orange-400 text-slate-950 font-black text-sm">{window.showOpenFilePicker ? 'Iniciar sesión y anclar JSON' : 'Cargar mi cuenta desde un JSON'}</button>
+                <input ref={loginFileRef} type="file" accept={window.showOpenFilePicker ? '.json,application/json' : undefined} onChange={handleImportJsonFallback} className="hidden" />
                 <button onClick={() => { setAuthError(''); setRegForm(DEFAULT_DATA.profile); setScreen('register'); }} className="w-full py-3.5 rounded-2xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-sm border border-white/10">Registrarte y crear JSON anclado</button>
                 {data.profile.name && <button onClick={resumeSession} className="w-full pt-2 text-xs text-slate-400 hover:text-orange-300">Continuar sesión de <span className="font-semibold text-slate-200">{data.profile.name}</span> →</button>}
               </div>
@@ -2185,11 +2185,12 @@
                     <div className="space-y-4">
                       <div className="p-3 rounded-2xl border border-emerald-400/30 bg-emerald-950/30 text-xs space-y-2">
                         <div className="font-bold text-emerald-300">{fileHandleRef.current ? `Anclado a ${linkedFileName}` : window.showSaveFilePicker ? 'Sin JSON anclado: los cambios quedan solo en este navegador' : 'Guardado automático en este navegador. Aquí no se puede anclar: guarda una copia de vez en cuando.'}</div>
-                        <div className="text-slate-400">Última copia: {safeStorageGet('volleycoach_last_copy') || 'nunca'}</div>
+                        <button type="button" onClick={deleteAccount} className="w-full py-2.5 rounded-xl border border-rose-500/40 bg-rose-500/15 text-rose-200 font-bold lg:hidden">🗑️ Eliminar mi cuenta</button>
+                          <div className="text-slate-400">Última copia: {safeStorageGet('volleycoach_last_copy') || 'nunca'}</div>
                         <div className="flex gap-2 flex-wrap">
                           {window.showSaveFilePicker && <button onClick={anchorJson} className="px-3 py-2 rounded-xl bg-emerald-400 text-slate-950 font-black">Anclar JSON</button>}
                           <button onClick={saveCopy} className="px-3 py-2 rounded-xl border border-white/15">Guardar copia JSON</button>
-    <label className="px-3 py-2 rounded-xl border border-white/15 cursor-pointer">Cargar mi JSON<input type="file" accept=".json,application/json" onChange={handleImportJsonFallback} className="hidden" /></label>
+    <label className="px-3 py-2 rounded-xl border border-white/15 cursor-pointer">Cargar mi JSON<input type="file" accept={window.showOpenFilePicker ? '.json,application/json' : undefined} onChange={handleImportJsonFallback} className="hidden" /></label>
                         </div>
                       </div>
                       <div className="grid grid-cols-3 gap-2 text-xs">
