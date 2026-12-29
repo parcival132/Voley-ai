@@ -73,46 +73,31 @@
       video, img, svg { max-width: 100%; }
     }
   </style>
+  <style>
+    body.court-grid { animation: none; background-image: radial-gradient(900px 500px at 10% -10%, rgba(249,115,22,.16), transparent 60%), radial-gradient(800px 500px at 110% 0%, rgba(56,189,248,.12), transparent 60%); background-attachment: fixed; }
+    .hud-glow { animation: none; box-shadow: 0 30px 80px -30px rgba(0,0,0,.8); }
+    main .rounded-2xl.border { background-image: linear-gradient(160deg, rgba(255,255,255,.045), transparent 45%); box-shadow: 0 10px 30px -18px rgba(0,0,0,.9); transition: border-color .25s, transform .25s; }
+    @media (hover: hover) { main .rounded-2xl.border:hover { border-color: rgba(251,146,60,.35); } }
+    button.bg-orange-500 { background-image: linear-gradient(135deg, #fdba74, #f97316 55%, #ea580c); box-shadow: 0 8px 20px -10px rgba(249,115,22,.9); }
+    button { transition: transform .15s ease, filter .2s, background-color .2s, border-color .2s; }
+    button:not(:disabled):hover { filter: brightness(1.1); }
+    button:active { transform: scale(.95); }
+    :focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+    input, select { transition: border-color .2s, box-shadow .2s; }
+    input:focus, select:focus { outline: none; border-color: #fb923c; box-shadow: 0 0 0 3px rgba(249,115,22,.2); }
+    @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+    main > div > * { animation: rise .45s cubic-bezier(.2,.8,.2,1) backwards; }
+    main > div > *:nth-child(2) { animation-delay: .07s; }
+    main > div > *:nth-child(3) { animation-delay: .14s; }
+    main > div > *:nth-child(n+4) { animation-delay: .2s; }
+    .tabbar { background: rgba(2,6,23,.88) !important; backdrop-filter: blur(14px); }
+    .tabbar button > span { transition: transform .25s cubic-bezier(.3,1.6,.5,1); }
+    .tabbar button.text-orange-400 { background: rgba(249,115,22,.16); box-shadow: inset 0 2px 0 #fb923c; }
+    .tabbar button.text-orange-400 > span { transform: translateY(-2px) scale(1.18); }
+    @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+  </style>
 </head>
 <body class="min-h-screen bg-[#07090f] text-slate-100 court-grid selection:bg-orange-500 selection:text-slate-950">
-  <div id="intro" role="img" aria-label="Animación de un remate de vóley">
-    <style>
-      #intro{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,#1e293b,#07090f 70%);animation:out .5s 3.6s forwards}
-      #intro svg{width:min(94vw,720px);animation:shake .35s 1.87s}
-      #intro .p{animation:jump 2.6s cubic-bezier(.3,.7,.3,1) both}
-      #intro .arm{transform-origin:188px 112px;animation:swing 2.6s both}
-      #intro .ball{animation:ball 2.6s linear both}
-      #intro .trail{stroke-dasharray:240;stroke-dashoffset:240;animation:trail .5s 1.43s forwards}
-      #intro .boom{transform-origin:338px 260px;opacity:0;animation:boom .8s 1.87s}
-      #intro .title{opacity:0;transform-origin:200px 40px;animation:title .5s 1.95s forwards}
-      #intro button{position:absolute;bottom:24px;right:24px;color:#cbd5e1;border:1px solid #ffffff33;border-radius:12px;padding:8px 16px;font:600 13px system-ui}
-      @keyframes jump{0%{transform:translate(-120px,38px)}30%{transform:translate(-45px,38px) scaleY(1)}55%{transform:translate(0,0)}68%{transform:translate(8px,2px)}100%{transform:translate(22px,38px)}}
-      @keyframes swing{0%,30%{transform:rotate(-30deg)}47%{transform:rotate(-105deg)}55%{transform:rotate(15deg)}70%,100%{transform:rotate(135deg)}}
-      @keyframes ball{0%{transform:translate(-40px,30px)}30%{transform:translate(-8px,-35px)}55%{transform:translate(0,0)}72%{transform:translate(130px,190px)}86%{transform:translate(162px,130px)}100%{transform:translate(195px,175px)}}
-      @keyframes trail{to{stroke-dashoffset:0;opacity:.2}}
-      @keyframes boom{0%{opacity:1;transform:scale(.2)}100%{opacity:0;transform:scale(2.2)}}
-      @keyframes shake{25%{transform:translate(-7px,5px)}50%{transform:translate(6px,-4px)}75%{transform:translate(-3px,2px)}}
-      @keyframes title{from{opacity:0;transform:scale(2)}to{opacity:1;transform:scale(1)}}
-      @keyframes out{to{opacity:0;visibility:hidden}}
-      @media (prefers-reduced-motion:reduce){#intro{display:none}}
-    </style>
-    <svg viewBox="0 0 400 290" fill="none" stroke-linecap="round" stroke-linejoin="round">
-      <path d="M10 262H390" stroke="#fb923c" stroke-width="3"/>
-      <path d="M245 262V105M245 108v62" stroke="#e2e8f0" stroke-width="4"/>
-      <path d="M237 110h16M237 125h16M237 140h16M237 155h16M237 170h16" stroke="#94a3b8"/>
-      <path class="trail" d="M208 62L338 252" stroke="#fb923c" stroke-width="12"/>
-      <g class="p" stroke="#38bdf8" stroke-width="11">
-        <path d="M188 112L175 158L160 186L135 181M175 158L185 194L168 221M188 115L207 132L232 116"/>
-        <circle cx="180" cy="91" r="12" fill="#38bdf8" stroke="none"/>
-        <path class="arm" d="M188 112V67"/>
-      </g>
-      <g class="ball"><circle cx="208" cy="60" r="12" fill="#fde047"/><path d="M197 56q12 0 18 14M205 49q12 5 14 16" stroke="#1d4ed8" stroke-width="2.5"/></g>
-      <g class="boom" stroke="#fde047" stroke-width="4"><path d="M338 238v-18M320 245l-15-13M356 245l15-13M312 260h-18M364 260h18"/><ellipse cx="338" cy="262" rx="26" ry="7"/></g>
-      <text class="title" x="200" y="42" text-anchor="middle" fill="#fff" font-family="system-ui" font-size="34" font-weight="900" font-style="italic">VOLLEYCOACH</text>
-    </svg>
-    <button type="button" onclick="document.getElementById('intro').remove()">Saltar intro</button>
-  </div>
-  <script>setTimeout(() => document.getElementById('intro')?.remove(), 4200);</script>
   <div id="root"></div>
 
   <script>
@@ -828,7 +813,11 @@
         if (!mine) { setMsg('Primero toca "Publicar mis stats".'); return false; }
         if (!clean) return false;
         if (isInappropriate(clean)) { setMsg('No enviado: lenguaje inapropiado.'); return false; }
-        return act('enviar', { p_para: to, p_tipo: tipo, p_texto: clean });
+        const temp = { id: `tmp-${Date.now()}`, de: mine, para: to, tipo, texto: clean, aceptada: false, sending: true };
+        setInbox((list) => [temp, ...list]);
+        const ok = await act('enviar', { p_para: to, p_tipo: tipo, p_texto: clean });
+        if (!ok) setInbox((list) => list.filter((m) => m.id !== temp.id));
+        return ok;
       };
       const block = (code) => {
         if (!window.confirm(`¿Bloquear y reportar a ${nameOf(code)}? No podrá escribirte.`)) return;
@@ -838,9 +827,9 @@
       useEffect(() => {
         if (!mine) return;
         loadInbox();
-        const timer = setInterval(loadInbox, 8000);
+        const timer = setInterval(() => { if (!document.hidden) loadInbox(); }, chat ? 2500 : 8000);
         return () => clearInterval(timer);
-      }, [mine]);
+      }, [mine, chat]);
       const thread = inbox.filter((m) => m.tipo === 'mensaje' && other(m) === chat).slice().reverse();
       const hidden = data.social.hiddenOnline || [];
       const load = async () => {
@@ -903,10 +892,10 @@
               <div className="flex justify-between gap-2"><b>💬 {nameOf(chat)}</b><button type="button" onClick={() => setChat('')} className="underline">Cerrar</button></div>
               <div className="text-slate-400">No compartas teléfono, dirección ni datos personales.</div>
               <div className="max-h-60 overflow-y-auto flex flex-col-reverse gap-1.5">
-                {thread.slice().reverse().map((m) => <div key={m.id} className={`p-2 rounded-xl whitespace-pre-line break-words max-w-[85%] ${m.de === mine ? 'self-end bg-orange-500 text-slate-950' : 'self-start bg-slate-800'}`}>{isInappropriate(m.texto) ? '[mensaje bloqueado]' : m.texto}</div>)}
+                {thread.slice().reverse().map((m) => <div key={m.id} className={`p-2 rounded-xl whitespace-pre-line break-words max-w-[85%] ${m.de === mine ? 'self-end bg-orange-500 text-slate-950' : 'self-start bg-slate-800'}`}>{isInappropriate(m.texto) ? '[mensaje bloqueado]' : m.texto}{m.sending && <span className="block text-[9px] opacity-70">Enviando…</span>}</div>)}
               </div>
               <button type="button" onClick={() => send(chat, 'mensaje', `Mi rutina de hoy:\n${buildDayDrills(data.routineConfig, data.fatigueLevel).map((d) => `• ${d.name} ${d.sets}×${d.reps}`).join('\n') || 'Descanso'}`)} className="px-2 py-1 rounded-lg border border-sky-400/40 text-sky-200">Enviar mi rutina de hoy</button>
-              <form onSubmit={async (e) => { e.preventDefault(); if (await send(chat, 'mensaje', text)) setText(''); }} className="flex gap-2">
+              <form onSubmit={async (e) => { e.preventDefault(); const value = text; setText(''); if (!(await send(chat, 'mensaje', value))) setText(value); }} className="flex gap-2">
                 <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder="Escribe un mensaje" className="flex-1 min-w-0 bg-slate-900 border border-white/10 rounded-xl px-3 py-2" />
                 <button className="px-3 rounded-xl bg-orange-500 text-slate-950 font-black">Enviar</button>
               </form>
