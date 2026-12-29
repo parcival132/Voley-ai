@@ -804,7 +804,44 @@
       const [sort, setSort] = useState('avg');
       const ready = SUPABASE_URL && SUPABASE_KEY;
       const mine = data.social.onlineId;
-      const friends = data.social.onlineFriends || [];
+      const secret = data.social.onlineSecret;
+      const [inbox, setInbox] = useState([]);
+      const [chat, setChat] = useState('');
+      const [text, setText] = useState('');
+      const links = inbox.filter((m) => m.tipo === 'solicitud');
+      const other = (m) => (m.de === mine ? m.para : m.de);
+      const friends = links.filter((m) => m.aceptada).map(other);
+      const pending = links.filter((m) => !m.aceptada && m.para === mine);
+      const nameOf = (code) => rows.find((p) => p.code === code)?.name || 'Jugador';
+      const explain = (e) => (/404/.test(e.message) ? 'Falta ejecutar supabase-chat.sql' : e.message.match(/"message":"([^"]+)"/)?.[1] || e.message);
+      const loadInbox = async () => {
+        if (!mine) return;
+        try { setInbox((await db('rpc/bandeja', { p_code: mine, p_secret: secret })) || []); }
+        catch (e) { setMsg(explain(e)); }
+      };
+      const act = async (fn, body) => {
+        try { await db(`rpc/${fn}`, { p_code: mine, p_secret: secret, ...body }); setMsg(''); await loadInbox(); return true; }
+        catch (e) { setMsg(explain(e)); return false; }
+      };
+      const send = async (to, tipo, value) => {
+        const clean = String(value).trim().slice(0, 300);
+        if (!mine) { setMsg('Primero toca "Publicar mis stats".'); return false; }
+        if (!clean) return false;
+        if (isInappropriate(clean)) { setMsg('No enviado: lenguaje inapropiado.'); return false; }
+        return act('enviar', { p_para: to, p_tipo: tipo, p_texto: clean });
+      };
+      const block = (code) => {
+        if (!window.confirm(`¿Bloquear y reportar a ${nameOf(code)}? No podrá escribirte.`)) return;
+        if (mine) act('bloquear', { p_otro: code, p_motivo: 'Reportado desde la app' });
+        social('hiddenOnline', [...hidden, code]); setChat('');
+      };
+      useEffect(() => {
+        if (!mine) return;
+        loadInbox();
+        const timer = setInterval(loadInbox, 8000);
+        return () => clearInterval(timer);
+      }, [mine]);
+      const thread = inbox.filter((m) => m.tipo === 'mensaje' && other(m) === chat).slice().reverse();
       const hidden = data.social.hiddenOnline || [];
       const load = async () => {
         try { setRows(await db('ranking?select=code,name,pos,region,jump,avg,stats&order=avg.desc&limit=200')); }
@@ -853,17 +890,41 @@
               <button type="button" onClick={load} className="px-3 py-2 rounded-xl border border-white/15">Actualizar</button>
               {mine && <button type="button" onClick={remove} className="px-3 py-2 text-rose-300 underline">Borrarme</button>}
             </div>
-            {msg && <div>{msg}</div>}
+            {msg && <div className="text-amber-300">{msg}</div>}
+            {pending.map((m) => <div key={m.id} className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/40 space-y-1.5">
+              <div><b>{nameOf(m.de)}</b> quiere ser tu amigo: {isInappropriate(m.texto) ? '[mensaje bloqueado]' : m.texto}</div>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => act('responder', { p_id: m.id, p_ok: true })} className="px-3 py-1.5 rounded-lg bg-emerald-400 text-slate-950 font-black">Aceptar</button>
+                <button type="button" onClick={() => act('responder', { p_id: m.id, p_ok: false })} className="px-3 py-1.5 rounded-lg border border-white/15">Rechazar</button>
+                <button type="button" onClick={() => block(m.de)} className="text-rose-300 underline">Bloquear</button>
+              </div>
+            </div>)}
+            {chat && friends.includes(chat) && <div className="p-3 rounded-xl bg-slate-950 border border-sky-400/40 space-y-2">
+              <div className="flex justify-between gap-2"><b>💬 {nameOf(chat)}</b><button type="button" onClick={() => setChat('')} className="underline">Cerrar</button></div>
+              <div className="text-slate-400">No compartas teléfono, dirección ni datos personales.</div>
+              <div className="max-h-60 overflow-y-auto flex flex-col-reverse gap-1.5">
+                {thread.slice().reverse().map((m) => <div key={m.id} className={`p-2 rounded-xl whitespace-pre-line break-words max-w-[85%] ${m.de === mine ? 'self-end bg-orange-500 text-slate-950' : 'self-start bg-slate-800'}`}>{isInappropriate(m.texto) ? '[mensaje bloqueado]' : m.texto}</div>)}
+              </div>
+              <button type="button" onClick={() => send(chat, 'mensaje', `Mi rutina de hoy:\n${buildDayDrills(data.routineConfig, data.fatigueLevel).map((d) => `• ${d.name} ${d.sets}×${d.reps}`).join('\n') || 'Descanso'}`)} className="px-2 py-1 rounded-lg border border-sky-400/40 text-sky-200">Enviar mi rutina de hoy</button>
+              <form onSubmit={async (e) => { e.preventDefault(); if (await send(chat, 'mensaje', text)) setText(''); }} className="flex gap-2">
+                <input value={text} maxLength={300} onChange={(e) => setText(e.target.value)} placeholder="Escribe un mensaje" className="flex-1 min-w-0 bg-slate-900 border border-white/10 rounded-xl px-3 py-2" />
+                <button className="px-3 rounded-xl bg-orange-500 text-slate-950 font-black">Enviar</button>
+              </form>
+            </div>}
             <div className="flex gap-1.5 flex-wrap">{[['mundo', 'Mundial'], ['pais', 'País'], ['region', 'Región'], ['ciudad', 'Ciudad'], ['amigos', 'Amigos']].map(([k, l]) => <button type="button" key={k} onClick={() => setScope(k)} className={chip(scope === k)}>{l}</button>)}</div>
             <div className="flex gap-1.5 flex-wrap">{[['avg', 'Promedio'], ['jump', 'Salto (cm)'], ['block', 'Bloqueo'], ['spike', 'Ataque'], ['receive', 'Recepción'], ['defense', 'Defensa'], ['serve', 'Saque']].map(([k, l]) => <button type="button" key={k} onClick={() => setSort(k)} className={chip(sort === k)}>{l}</button>)}</div>
-            {scope === 'amigos' && !friends.length && <div className="text-slate-400">Para agregar amigos, ve a Mundial y toca ☆ junto a su nombre.</div>}
+            {scope === 'amigos' && !friends.length && <div className="text-slate-400">Para agregar amigos, ve a Mundial y envía una solicitud.</div>}
             {list.map((p, i) => <div key={p.code} className={`p-2.5 rounded-xl space-y-1 ${p.code === mine ? 'bg-orange-500/20' : 'bg-slate-950'}`}>
               <div className="flex justify-between gap-2"><b>{['🥇','🥈','🥉'][i] || `#${i + 1}`} {p.name}{p.code === mine ? ' (tú)' : ''}</b><span className="text-orange-300 font-bold">{value(p)}</span></div>
               <div className="text-slate-400">{[p.pos, p.stats?.city, `salto ${p.jump} cm`, `prom. ${p.avg}`].filter(Boolean).join(', ')}</div>
               <div className="h-1.5 rounded bg-slate-800"><div className="h-full rounded bg-orange-400" style={{ width: `${Math.min(100, p.avg)}%` }} /></div>
-              {p.code !== mine && <div className="flex gap-3">
-                <button type="button" onClick={() => social('onlineFriends', friends.includes(p.code) ? friends.filter((c) => c !== p.code) : [...friends, p.code])} className="text-sky-300 font-bold">{friends.includes(p.code) ? '★ Amigo' : '☆ Agregar amigo'}</button>
+              {p.code !== mine && <div className="flex flex-wrap gap-2 items-center">
+                {friends.includes(p.code) ? <button type="button" onClick={() => setChat(p.code)} className="px-3 py-1.5 rounded-lg bg-sky-400 text-slate-950 font-black">💬 Chatear</button>
+                  : pending.some((m) => m.de === p.code) ? <span className="text-amber-300">Te envió una solicitud (arriba)</span>
+                  : links.some((m) => m.para === p.code) ? <span className="text-slate-400">Solicitud enviada</span>
+                  : <button type="button" onClick={() => send(p.code, 'solicitud', '¡Hola! ¿Me compartes tu rutina?')} className="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/40 text-sky-200 font-bold">➕ Enviar solicitud de amistad</button>}
                 <button type="button" onClick={() => social('hiddenOnline', [...hidden, p.code])} className="text-slate-400 underline">Ocultar</button>
+                <button type="button" onClick={() => block(p.code)} className="text-rose-300 underline">Bloquear</button>
               </div>}
             </div>)}
             {hidden.length > 0 && <button type="button" onClick={() => social('hiddenOnline', [])} className="underline text-slate-400">Mostrar ocultos ({hidden.length})</button>}
@@ -2471,127 +2532,7 @@
                   </div>
                 )}
 
-                {activeTab === 'social' && (
-                  <div className="grid lg:grid-cols-2 gap-4 text-xs">
-                    <div className="space-y-4">
-                      <OnlineRanking data={data} setData={setData} stats={selfStats} jump={currentJump} />
-                      <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="font-bold text-orange-300">Conexión · {myCode}</span>
-                          <div className="flex gap-1.5 flex-wrap">
-                            <button type="button" onClick={() => { purgeBusPhantoms(); publishProfileToBus(data); setData((p) => syncMutualFriendsFromBus(p)); pruneUnmatchedEntries(true); setLastRankingSync(new Date().toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' })); setBusTick((t) => t + 1); notify('Sync recíproco + 6 stats'); }} className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">Sync ahora</button>
-                            {unreadCount > 0 && <button type="button" onClick={markAllSeen} className="px-2 py-0.5 rounded bg-orange-500 text-slate-950 text-[10px] font-black">Marcar leído ({unreadCount})</button>}
-                          </div>
-                        </div>
-                        <button type="button" onClick={() => { navigator.clipboard?.writeText?.(myInviteToken); notify('Código de invitación copiado'); }} className="px-3.5 py-2 rounded-xl bg-orange-500/20 border border-orange-400/40 text-orange-200 font-bold">Copiar mi código</button>
-                        <form onSubmit={handleOneCodeConnect} className="flex gap-2">
-                          <input value={invitePasteInput} onChange={(e) => setInvitePasteInput(e.target.value)} placeholder="Pega código VC1. o código del compañero" className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2" />
-                          <button type="submit" className="px-3.5 py-2 rounded-xl bg-orange-500 text-slate-950 font-black">Conectar</button>
-                        </form>
-                        
-                        <div className="text-[10px] text-slate-400">Amistad recíproca + purga de cuentas eliminadas · Auto-sync cada 10 min (último: {lastRankingSync} · tick {busTick}) · Bloqueados: {(data.social?.blockedUsers || []).length}</div>
-                      </div>
-
-                      </div>
-
-                    <div className="space-y-4">
-                      <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2.5">
-                        <div className="font-bold text-orange-300">Solicitud a: {chosenPlayer ? `#${chosenPlayer.rank} ${chosenPlayer.name}` : 'Selecciona'}</div>
-                        <select value={chosenPlayer?.key || ''} onChange={(e) => setSelectedTargetPlayerKey(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs">
-                          {unifiedSelectable.map((p) => <option key={p.key} value={p.key}>{p.name} ({p.code}) · {p.sourceScope}</option>)}
-                        </select>
-                        <input value={requestNote} onChange={(e) => setRequestNote(e.target.value)} className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-2" />
-                        <button type="button" disabled={!chosenPlayer} onClick={() => { if (!chosenPlayer) return; if (chosenPlayer.code) { sendBusMessage(myCode, data.profile.name || 'Jugador', chosenPlayer.code, requestNote, 'request'); channelRef.current?.postMessage?.({ type: 'msg', fromCode: myCode, fromName: data.profile.name || 'Jugador', toCode: chosenPlayer.code }); } setBusTick((t) => t + 1); notify(`Solicitud enviada a ${chosenPlayer.name}`); }} className="w-full py-2 rounded-xl bg-orange-500 text-slate-950 font-black disabled:opacity-40">Enviar solicitud</button>
-
-                        {incomingMessages.filter((m) => m.kind === 'request' && !m.accepted && !acceptedSet.has(String(m.fromCode || '').toUpperCase())).length > 0 && (
-                          <div className="space-y-2 pt-2 border-t border-white/10">
-                            <div className="text-[10px] text-amber-300 font-bold">Solicitudes pendientes de aceptar</div>
-                            {incomingMessages.filter((m) => m.kind === 'request' && !m.accepted && !acceptedSet.has(String(m.fromCode || '').toUpperCase())).slice(-5).reverse().map((m) => {
-                              const senderCode = String(m.fromCode || '').toUpperCase();
-                              return (
-                                <div key={m.id} className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/30 space-y-1.5">
-                                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                                    <span className="font-bold flex items-center gap-1.5"><span className="w-2 h-2 rounded-full bg-amber-400" />{m.fromName || senderCode} <span className="text-[10px] text-slate-400">({m.time})</span></span>
-                                    <div className="flex gap-1">
-                                      <button type="button" onClick={() => acceptIncomingRequest(m)} className="px-2 py-0.5 rounded bg-emerald-500/25 text-emerald-200 text-[10px] font-bold">Aceptar</button>
-                                      <button type="button" onClick={() => rejectIncomingRequest(m)} className="px-2 py-0.5 rounded bg-slate-800 text-slate-300 text-[10px]">Rechazar</button>
-                                      <button type="button" onClick={() => reportAndBlockUser(senderCode, m.fromName, 'Bloqueado en solicitud')} className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[10px]">Bloquear</button>
-                                    </div>
-                                  </div>
-                                  <div className="text-slate-200">{m.text}</div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="p-4 rounded-2xl bg-slate-900/70 border border-white/10 space-y-2.5">
-                        <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <div className="flex items-center gap-2">
-                            <span className="font-bold text-white">Chat directo (solo este equipo)</span>
-                            {activePeerCode && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px]"><span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />{activePeerName} · {peerThread.length}</span>}
-                          </div>
-                          {activePeerCode && (
-                            <div className="flex gap-1">
-                              <button type="button" onClick={() => reportAndBlockUser(activePeerCode, activePeerName, 'Reporte en chat')} className="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 text-[10px]">Reportar</button>
-                              <button type="button" onClick={() => reportAndBlockUser(activePeerCode, activePeerName, 'Bloqueado en chat')} className="px-2 py-0.5 rounded bg-slate-800 text-slate-200 text-[10px]">Bloquear</button>
-                            </div>
-                          )}
-                        </div>
-                        {chatPeers.length > 0 ? (
-                          <>
-                            <div className="flex flex-wrap gap-1.5">
-                              {chatPeers.map((code) => {
-                                const peerName = bus.profiles[code]?.name || (data.social?.friends || []).find((f) => String(f.code || '').toUpperCase() === code)?.name || code;
-                                const u = unreadByPeer[code] || 0;
-                                return (
-                                  <button key={code} type="button" onClick={() => { setChatPeerCode(code); markPeerSeen(code); }} className={`px-2.5 py-1 rounded-xl text-[11px] font-bold border flex items-center gap-1.5 ${activePeerCode === code ? 'bg-orange-500 text-slate-950 border-orange-300' : 'bg-slate-950 text-slate-300 border-white/10'}`}>
-                                    <span>{peerName}</span>
-                                    {u > 0 && <span className="w-2 h-2 rounded-full bg-rose-400" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
-                            <input value={chatFilterText} onChange={(e) => setChatFilterText(e.target.value)} placeholder="Buscar en este chat..." className="w-full bg-slate-950 border border-white/10 rounded-xl px-3 py-1.5 text-[11px]" />
-                            <div className="max-h-60 overflow-y-auto space-y-2 p-3 rounded-xl bg-slate-950 border border-white/10">
-                              {peerThread.length ? peerThread.map((m) => {
-                                const mine = String(m.fromCode || '').toUpperCase() === myCode;
-                                const reactions = m.reactions || {};
-                                return (
-                                  <div key={m.id} className={`p-2.5 rounded-2xl text-[11px] space-y-1.5 ${mine ? 'bg-orange-500 text-slate-950 font-medium ml-8' : 'bg-slate-900 text-slate-100 mr-8 border border-white/5'}`}>
-                                    <div className="flex justify-between text-[9px] opacity-80"><span className="font-bold">{mine ? 'Tú' : (m.fromName || m.fromCode)}</span><span>{m.time}</span></div>
-                                    <div className="leading-relaxed whitespace-pre-line">{m.text}</div>
-                                    <div className="flex items-center justify-between gap-2 pt-0.5 flex-wrap">
-                                      <div className="flex gap-1">
-                                        {['🔥', '💪', '🏐'].map((emo) => {
-                                          const count = (reactions[emo] || []).length;
-                                          const active = (reactions[emo] || []).includes(myCode);
-                                          return <button key={emo} type="button" onClick={() => { toggleBusReaction(m.id, emo, myCode); setBusTick((t) => t + 1); }} className={`px-1.5 py-0.5 rounded-lg text-[10px] ${active ? 'bg-black/25 ring-1 ring-white/40' : 'bg-black/15'}`}>{emo}{count > 0 ? ` ${count}` : ''}</button>;
-                                        })}
-                                      </div>
-                                      <button type="button" onClick={() => { navigator.clipboard?.writeText?.(m.text); notify('Mensaje copiado'); }} className="text-[9px] opacity-75 hover:opacity-100 underline">Copiar</button>
-                                    </div>
-                                  </div>
-                                );
-                              }) : <div className="text-[11px] text-slate-400">Sin mensajes en este hilo todavía.</div>}
-                              <div ref={threadEndRef} />
-                            </div>
-                            <div className="flex flex-wrap gap-1">
-                              <button type="button" onClick={() => sendPeerChatMessage(`Mi rutina de hoy:\n${routineDrills.map((d) => `• ${d.name} ${d.sets}×${d.reps}`).join('\n') || 'Descanso'}`)} className="px-2 py-1 rounded-lg bg-sky-500/20 border border-sky-400/40 text-[10px] text-sky-200 font-bold">Enviar mi rutina de hoy</button>
-                              {QUICK_CHAT_REPLIES.map((q) => <button key={q} type="button" onClick={() => sendPeerChatMessage(q)} className="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 border border-white/10 text-[10px] text-slate-300">{q}</button>)}
-                            </div>
-                            {peerChatInput.trim().length > 0 && <div className="text-[10px] text-orange-300">Escribiendo mensaje para {activePeerName}...</div>}
-                            <form onSubmit={(e) => { e.preventDefault(); sendPeerChatMessage(); }} className="flex gap-2">
-                              <input value={peerChatInput} onChange={(e) => setPeerChatInput(e.target.value)} placeholder={`Escribe a ${activePeerName}...`} className="flex-1 bg-slate-950 border border-white/10 rounded-xl px-3 py-2 text-xs" />
-                              <button type="submit" className="px-3.5 py-2 rounded-xl bg-orange-500 text-slate-950 font-black">Enviar</button>
-                            </form>
-                          </>
-                        ) : <div className="text-[11px] text-slate-400">Acepta una solicitud o conéctate por código para abrir el chat.</div>}
-                      </div>
-                    </div>
-                  </div>
-                )}
+                {activeTab === 'social' && <OnlineRanking data={data} setData={setData} stats={selfStats} jump={currentJump} />}
               </main>
               <nav className="tabbar grid grid-cols-3 sm:grid-cols-6 border-t border-white/10 bg-slate-950 p-1.5 gap-1 lg:hidden">
                 {NAV_ITEMS.map(([id, , shortLbl]) => (
